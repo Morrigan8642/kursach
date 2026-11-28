@@ -1,0 +1,193 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.XR.ARFoundation;
+using UnityEngine.XR.ARSubsystems;
+
+namespace AlienDefenseMR
+{
+    /// <summary>
+    /// Spawns surface portals on the play table (for walking aliens)
+    /// and wall portals on detected vertical ARPlanes (for flying saucers).
+    /// Includes smart fallbacks if walls/planes aren't scanned yet (e.g. in Editor).
+    /// </summary>
+    public class PortalManager : MonoBehaviour
+    {
+        [Header("Prefabs")]
+        [SerializeField] AlienPortal surfacePortalPrefab;
+        [SerializeField] AlienPortal wallPortalPrefab;
+
+        [Header("AR References")]
+        [SerializeField] ARPlaneManager arPlaneManager;
+
+        [Header("Placement Settings")]
+        [SerializeField] float minSurfacePortalDistance = 0.38f;
+        [SerializeField] float maxSurfacePortalDistance = 0.65f;
+        [SerializeField] float minWallPortalDistance = 0.9f;
+        [SerializeField] float maxWallPortalDistance = 3.2f;
+        [SerializeField] float fallbackAirPortalDistance = 1.35f;
+        [SerializeField] float fallbackAirPortalHeight = 0.55f;
+
+        readonly List<AlienPortal> surfacePortals = new();
+        readonly List<AlienPortal> wallPortals = new();
+
+        public IReadOnlyList<AlienPortal> SurfacePortals => surfacePortals;
+        public IReadOnlyList<AlienPortal> WallPortals => wallPortals;
+
+        void Awake()
+        {
+            if (arPlaneManager == null)
+                arPlaneManager = FindAnyObjectByType<ARPlaneManager>();
+        }
+
+        public void ClearPortals()
+        {
+            foreach (var p in surfacePortals)
+                if (p != null) Destroy(p.gameObject);
+            foreach (var p in wallPortals)
+                if (p != null) Destroy(p.gameObject);
+
+            surfacePortals.Clear();
+            wallPortals.Clear();
+        }
+
+        public void SpawnPortalsForWave(Vector3 corePosition, Bounds? tableBounds, int waveNumber)
+        {
+            // Scales from 1 surface portal in waves 1-3, 2 in waves 4-6, up to 3 in waves 7-10
+            int desiredSurfacePortals = waveNumber <= 3 ? 1 : (waveNumber <= 6 ? 2 : 3);
+            int desiredWallPortals = waveNumber <= 4 ? 1 : (waveNumber <= 7 ? 2 : 3);
+
+            while (surfacePortals.Count < desiredSurfacePortals)
+            {
+                SpawnSurfacePortal(corePosition, tableBounds, surfacePortals.Count, desiredSurfacePortals);
+            }
+
+            while (wallPortals.Count < desiredWallPortals)
+            {
+                SpawnWallPortal(corePosition, wallPortals.Count, desiredWallPortals);
+            }
+        }
+
+        void SpawnSurfacePortal(Vector3 corePos, Bounds? tableBounds, int index, int total)
+        {
+            if (surfacePortalPrefab == null) return;
+
+            Vector3 spawnPos;
+            float angleStep = 360f / Mathf.Max(2, total);
+            float angleDeg = index * angleStep + Random.Range(-18f, 18f);
+            float rad = angleDeg * Mathf.Deg2Rad;
+            Vector3 dir = new Vector3(Mathf.Cos(rad), 0f, Mathf.Sin(rad));
+
+            if (tableBounds.HasValue)
+            {
+                Bounds b = tableBounds.Value;
+                float maxRadiusX = Mathf.Max(0.25f, b.extents.x - 0.08f);
+                float maxRadiusZ = Mathf.Max(0.25f, b.extents.z - 0.08f);
+                Vector3 candidate = corePos + new Vector3(dir.x * Mathf.Min(maxSurfacePortalDistance, maxRadiusX), 0f,
+                                                          dir.z * Mathf.Min(maxSurfacePortalDistance, maxRadiusZ));
+                candidate.x = Mathf.Clamp(candidate.x, b.min.x + 0.08f, b.max.x - 0.08f);
+                candidate.z = Mathf.Clamp(candidate.z, b.min.z + 0.08f, b.max.z - 0.08f);
+                candidate.y = corePos.y + 0.01f;
+
+                if (Vector3.Distance(candidate, corePos) < minSurfacePortalDistance * 0.7f)
+                {
+                    candidate = corePos + dir * minSurfacePortalDistance;
+                    candidate.y = corePos.y + 0.01f;
+                }
+                spawnPos = candidate;
+            }
+            else
+            {
+                float dist = Random.Range(minSurfacePortalDistance, maxSurfacePortalDistance);
+                spawnPos = corePos + dir * dist;
+                spawnPos.y = corePos.y + 0.01f;
+            }
+
+            Vector3 lookDir = (corePos - spawnPos);
+            lookDir.y = 0f;
+            Quaternion rot = lookDir.sqrMagnitude > 0.001f ? Quaternion.LookRotation(lookDir.normalized, Vector3.up) : Quaternion.identity;
+
+            var portal = Instantiate(surfacePortalPrefab, spawnPos, rot);
+            portal.Configure(PortalKind.Surface);
+            surfacePortals.Add(portal);
+        }
+
+        void SpawnWallPortal(Vector3 corePos, int index, int total)
+        {
+            if (wallPortalPrefab == null) return;
+
+            if (TryFindWallSpot(corePos, out Vector3 wallPos, out Quaternion wallRot))
+            {
+                var portal = Instantiate(wallPortalPrefab, wallPos, wallRot);
+                portal.Configure(PortalKind.Wall);
+                wallPortals.Add(portal);
+                return;
+            }
+
+            // Fallback: spawn an aerial dimensional rift in front/around the player above the table
+            float angleDeg = -60f + (index * 60f) + Random.Range(-15f, 15f);
+            Vector3 forward = Camera.main != null ? Camera.main.transform.forward : Vector3.forward;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
+            forward.Normalize();
+
+            Vector3 dir = Quaternion.Euler(0f, angleDeg, 0f) * forward;
+            Vector3 riftPos = corePos + dir * fallbackAirPortalDistance + Vector3.up * (fallbackAirPortalHeight + Random.Range(-0.1f, 0.25f));
+            Vector3 toCore = (corePos - riftPos).normalized;
+            Quaternion riftRot = Quaternion.LookRotation(toCore, Vector3.up);
+
+            var fallbackPortal = Instantiate(wallPortalPrefab, riftPos, riftRot);
+            fallbackPortal.Configure(PortalKind.Wall);
+            wallPortals.Add(fallbackPortal);
+        }
+
+        bool TryFindWallSpot(Vector3 corePos, out Vector3 pos, out Quaternion rot)
+        {
+            pos = Vector3.zero;
+            rot = Quaternion.identity;
+
+            if (arPlaneManager == null) return false;
+
+            List<ARPlane> candidateWalls = new();
+            foreach (var plane in arPlaneManager.trackables)
+            {
+                if (plane == null || !plane.gameObject.activeInHierarchy) continue;
+                if (plane.alignment != PlaneAlignment.Vertical) continue;
+
+                float dist = Vector3.Distance(plane.center, corePos);
+                if (dist >= minWallPortalDistance && dist <= maxWallPortalDistance)
+                {
+                    candidateWalls.Add(plane);
+                }
+            }
+
+            if (candidateWalls.Count == 0) return false;
+
+            ARPlane chosen = candidateWalls[Random.Range(0, candidateWalls.Count)];
+            Vector3 wallNormal = chosen.normal;
+
+            // Ensure portal faces toward the core
+            if (Vector3.Dot(wallNormal, corePos - chosen.center) < 0f)
+                wallNormal = -wallNormal;
+
+            // Place at a comfortable height above the table on that wall plane
+            Vector3 pointOnWall = chosen.center;
+            float targetY = corePos.y + Random.Range(0.35f, 0.85f);
+            pointOnWall.y = Mathf.Clamp(targetY, chosen.center.y - chosen.size.y * 0.35f, chosen.center.y + chosen.size.y * 0.35f);
+
+            // Offset slightly off the wall to avoid Z-fighting
+            pos = pointOnWall + wallNormal * 0.03f;
+            rot = Quaternion.LookRotation(wallNormal, Vector3.up);
+
+            // Avoid overlapping existing wall portals
+            foreach (var existing in wallPortals)
+            {
+                if (existing != null && Vector3.Distance(existing.transform.position, pos) < 0.45f)
+                {
+                    pos += Vector3.Cross(wallNormal, Vector3.up).normalized * 0.45f;
+                }
+            }
+
+            return true;
+        }
+    }
+}

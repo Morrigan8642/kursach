@@ -1,0 +1,968 @@
+#if UNITY_EDITOR
+using System.IO;
+using TMPro;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+using UnityEngine.XR.Interaction.Toolkit.UI;
+
+namespace AlienDefenseMR.Editor
+{
+    /// <summary>
+    /// One-click generator for Command Desk / Alien Defense MR:
+    /// Automatically detects & attaches your 3D models from Assets/AlienDefense/Models/
+    /// (auto-scaling and grounding them to tabletop scale!), falls back to primitives for any missing ones,
+    /// and builds all prefabs + the ready-to-play MR scene.
+    /// Menu: Tools -> Alien Defense MR -> Build Prefabs & Setup Scene
+    /// </summary>
+    public static class AlienDefenseSetupEditor
+    {
+        const string RootDir = "Assets/AlienDefense";
+        const string ModelDir = RootDir + "/Models";
+        const string MatDir = RootDir + "/Materials";
+        const string PrefabDir = RootDir + "/Prefabs";
+        const string SceneDir = RootDir + "/Scenes";
+        const string ScenePath = SceneDir + "/AlienDefenseMR.unity";
+
+        [MenuItem("Tools/Alien Defense MR/Build Prefabs && Setup Scene")]
+        public static void BuildAll()
+        {
+            EnsureFolders();
+
+            // 1. Materials
+            Material matCore = CreateMaterial("Mat_CoreFlag", new Color(0.1f, 0.85f, 1f), true);
+            Material matDarkMetal = CreateMaterial("Mat_DarkMetal", new Color(0.18f, 0.2f, 0.24f), false);
+            Material matWall = CreateMaterial("Mat_DefenseWall", new Color(0.18f, 0.65f, 0.95f), true);
+            Material matCannon = CreateMaterial("Mat_Cannon", new Color(0.95f, 0.55f, 0.1f), true);
+            Material matLaser = CreateMaterial("Mat_Laser", new Color(0.95f, 0.15f, 0.35f), true);
+            Material matCryo = CreateMaterial("Mat_Cryo", new Color(0.25f, 0.8f, 1f), true);
+            Material matRocket = CreateMaterial("Mat_Rocket", new Color(0.45f, 0.55f, 0.25f), false);
+            Material matMarine = CreateMaterial("Mat_SpaceMarine", new Color(0.25f, 0.65f, 0.98f), false);
+            Material matProjectile = CreateMaterial("Mat_Projectile", new Color(1f, 0.85f, 0.15f), true);
+            Material matRocketProj = CreateMaterial("Mat_RocketProj", new Color(1f, 0.32f, 0.08f), true);
+            Material matRunner = CreateMaterial("Mat_AlienRunner", new Color(0.25f, 0.92f, 0.28f), false);
+            Material matTank = CreateMaterial("Mat_AlienTank", new Color(0.58f, 0.22f, 0.88f), false);
+            Material matBoss = CreateMaterial("Mat_AlienBoss", new Color(0.95f, 0.12f, 0.25f), true);
+            Material matAlienEye = CreateMaterial("Mat_AlienEye", new Color(1f, 0.92f, 0.15f), true);
+            Material matSaucer = CreateMaterial("Mat_FlyingSaucer", new Color(0.75f, 0.8f, 0.9f), false);
+            Material matSaucerDome = CreateMaterial("Mat_SaucerDome", new Color(0.3f, 1f, 0.5f), true);
+            Material matSurfacePortal = CreateMaterial("Mat_SurfacePortal", new Color(0.75f, 0.15f, 1f), true);
+            Material matWallPortal = CreateMaterial("Mat_WallPortal", new Color(0.15f, 0.45f, 1f), true);
+            Material matHpGreen = CreateMaterial("Mat_HpGreen", new Color(0.2f, 0.95f, 0.3f), true);
+            Material matPlayZone = CreateTransparentMaterial("Mat_PlayZone", new Color(0.15f, 0.85f, 1f, 0.16f));
+            Material matGhostValid = CreateTransparentMaterial("Mat_GhostValid", new Color(0.1f, 1f, 0.35f, 0.45f));
+            Material matGhostInvalid = CreateTransparentMaterial("Mat_GhostInvalid", new Color(1f, 0.15f, 0.15f, 0.45f));
+            Material matTable = CreateMaterial("Mat_EditorTable", new Color(0.36f, 0.27f, 0.2f), false);
+
+            // 2. Prefabs (auto-using Meshy GLB models from Assets/AlienDefense/Models/ when present!)
+            int attachedModels = 0;
+
+            GameObject corePrefab = BuildCoreFlagPrefab(matDarkMetal, matCore, matHpGreen, matPlayZone, ref attachedModels);
+            GameObject wallPrefab = BuildWallPrefab(matDarkMetal, matWall, matHpGreen);
+            GameObject projPrefab = BuildProjectilePrefab("TurretProjectile", matProjectile, false);
+            GameObject rocketProjPrefab = BuildProjectilePrefab("RocketProjectile", matRocketProj, true);
+
+            GameObject cannonPrefab = BuildCannonPrefab(matDarkMetal, matCannon, projPrefab, ref attachedModels);
+            GameObject laserPrefab = BuildLaserPrefab(matDarkMetal, matLaser, ref attachedModels);
+            GameObject cryoPrefab = BuildCryoPrefab(matDarkMetal, matCryo, matGhostValid, ref attachedModels);
+            GameObject rocketPrefab = BuildRocketPrefab(matDarkMetal, matRocket, rocketProjPrefab, ref attachedModels);
+            GameObject marinePrefab = BuildSpaceMarinePrefab(matMarine, projPrefab, ref attachedModels);
+
+            GameObject runnerPrefab = BuildGroundAlienPrefab("AlienRunner", EnemyKind.GroundRunner, 1.0f, 30f, 0.18f, 6f, 12, 20, 1.0f, matRunner, matAlienEye, matHpGreen);
+            GameObject tankPrefab = BuildGroundAlienPrefab("AlienTank", EnemyKind.GroundTank, 1.45f, 95f, 0.09f, 14f, 25, 45, 2.2f, matTank, matAlienEye, matHpGreen);
+            GameObject bossPrefab = BuildGroundAlienPrefab("AlienBoss", EnemyKind.GroundBoss, 2.1f, 320f, 0.08f, 22f, 100, 250, 3.5f, matBoss, matAlienEye, matHpGreen);
+            GameObject saucerPrefab = BuildFlyingSaucerPrefab(matSaucer, matSaucerDome, matHpGreen);
+
+            GameObject surfacePortalPrefab = BuildPortalPrefab("SurfacePortal", PortalKind.Surface, matSurfacePortal, matDarkMetal);
+            GameObject wallPortalPrefab = BuildPortalPrefab("WallPortal", PortalKind.Wall, matWallPortal, matDarkMetal);
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            // 3. Build Scene
+            BuildScene(
+                corePrefab, wallPrefab, cannonPrefab, laserPrefab, cryoPrefab, rocketPrefab, marinePrefab,
+                runnerPrefab, tankPrefab, bossPrefab, saucerPrefab,
+                surfacePortalPrefab, wallPortalPrefab,
+                matGhostValid, matGhostInvalid, matTable);
+
+            Debug.Log($"[CommandDesk] Prefabs and Scene generated at {ScenePath}. Attached 3D models: {attachedModels}");
+            EditorUtility.DisplayDialog(
+                "Command Desk / Alien Defense MR — Готово!",
+                $"Все префабы и сцена AlienDefenseMR.unity успешно собраны!\n" +
+                $"Подключено 3D-моделей из Meshy: {attachedModels} из 6.\n\n" +
+                "• Нажмите Play -> откроется главное меню\n" +
+                "• В меню доступны: Стена (20), Солдат (40), Пушка (50), Крио (65), Лазер (80), Ракетница (95)\n" +
+                "• ПКМ (в редакторе) или удар рукой (в шлеме) — бить врагов и тарелки!",
+                "Отлично");
+        }
+
+        static void EnsureFolders()
+        {
+            Directory.CreateDirectory(ModelDir);
+            Directory.CreateDirectory(MatDir);
+            Directory.CreateDirectory(PrefabDir);
+            Directory.CreateDirectory(SceneDir);
+        }
+
+        /// <summary>
+        /// Loads a 3D model (.glb / .fbx) from Assets/AlienDefense/Models/, instantiates it under parent,
+        /// scales it to targetHeight, and places its bottom flush at local y = 0.
+        /// </summary>
+        static GameObject TryAttachNormalizedModel(Transform parent, string fileName, float targetHeight, ref int attachedCount)
+        {
+            string path = $"{ModelDir}/{fileName}";
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (asset == null) return null;
+
+            GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(asset, parent);
+            if (inst == null) inst = Object.Instantiate(asset, parent);
+            inst.name = Path.GetFileNameWithoutExtension(fileName);
+            inst.transform.localPosition = Vector3.zero;
+            inst.transform.localRotation = Quaternion.identity;
+            inst.transform.localScale = Vector3.one;
+
+            // Remove any colliders inside imported model so prefab's root collider handles hits cleanly
+            foreach (var c in inst.GetComponentsInChildren<Collider>())
+                Object.DestroyImmediate(c);
+
+            var renderers = inst.GetComponentsInChildren<Renderer>();
+            if (renderers.Length > 0)
+            {
+                Bounds combined = renderers[0].bounds;
+                for (int i = 1; i < renderers.Length; i++)
+                    combined.Encapsulate(renderers[i].bounds);
+
+                float currentHeight = Mathf.Max(0.001f, combined.size.y);
+                float scaleFactor = targetHeight / currentHeight;
+                inst.transform.localScale = Vector3.one * scaleFactor;
+
+                // Recompute bounds after scaling and align bottom to y = 0, centered on X/Z
+                renderers = inst.GetComponentsInChildren<Renderer>();
+                combined = renderers[0].bounds;
+                for (int i = 1; i < renderers.Length; i++)
+                    combined.Encapsulate(renderers[i].bounds);
+
+                Vector3 worldOffset = parent.position - new Vector3(combined.center.x, combined.min.y, combined.center.z);
+                inst.transform.position += worldOffset;
+            }
+
+            attachedCount++;
+            return inst;
+        }
+
+        static Material CreateMaterial(string name, Color color, bool emissive)
+        {
+            string path = $"{MatDir}/{name}.mat";
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (existing != null) return existing;
+
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            Material mat = new Material(shader);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            else mat.color = color;
+
+            if (emissive && mat.HasProperty("_EmissionColor"))
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", color * 1.35f);
+            }
+
+            AssetDatabase.CreateAsset(mat, path);
+            return mat;
+        }
+
+        static Material CreateTransparentMaterial(string name, Color color)
+        {
+            string path = $"{MatDir}/{name}.mat";
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (existing != null) return existing;
+
+            Shader shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Standard");
+            Material mat = new Material(shader);
+            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            else mat.color = color;
+            mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            mat.SetInt("_ZWrite", 0);
+            mat.renderQueue = 3000;
+
+            AssetDatabase.CreateAsset(mat, path);
+            return mat;
+        }
+
+        static GameObject BuildCoreFlagPrefab(Material matBase, Material matCore, Material matHp, Material matZone, ref int attached)
+        {
+            var root = new GameObject("CoreFlag");
+
+            CreatePrimitiveChild(root.transform, "PlayZoneDisc", PrimitiveType.Cylinder,
+                new Vector3(0, 0.002f, 0), new Vector3(1.1f, 0.001f, 1.1f), matZone, false);
+
+            GameObject model = TryAttachNormalizedModel(root.transform, "CoreFlagModel.glb", 0.21f, ref attached);
+            Transform crystalTransform = null;
+            Renderer coreRenderer = null;
+
+            if (model != null)
+            {
+                coreRenderer = model.GetComponentInChildren<Renderer>();
+            }
+            else
+            {
+                CreatePrimitiveChild(root.transform, "Pedestal", PrimitiveType.Cylinder,
+                    new Vector3(0, 0.015f, 0), new Vector3(0.11f, 0.015f, 0.11f), matBase, false);
+                CreatePrimitiveChild(root.transform, "FlagPole", PrimitiveType.Cylinder,
+                    new Vector3(0, 0.09f, 0), new Vector3(0.012f, 0.08f, 0.012f), matBase, false);
+                CreatePrimitiveChild(root.transform, "FlagBanner", PrimitiveType.Cube,
+                    new Vector3(0.04f, 0.145f, 0), new Vector3(0.075f, 0.045f, 0.008f), matCore, false);
+                var crystal = CreatePrimitiveChild(root.transform, "Crystal", PrimitiveType.Cube,
+                    new Vector3(0, 0.19f, 0), new Vector3(0.032f, 0.032f, 0.032f), matCore, false);
+                crystal.transform.localRotation = Quaternion.Euler(45f, 45f, 0f);
+                crystalTransform = crystal.transform;
+                coreRenderer = crystal.GetComponent<Renderer>();
+            }
+
+            var hpFill = CreateHealthBar(root.transform, 0.24f, 0.12f, matHp);
+            BuildCommandDeskHUDChild(root.transform);
+
+            var col = root.AddComponent<BoxCollider>();
+            col.center = new Vector3(0, 0.10f, 0);
+            col.size = new Vector3(0.12f, 0.20f, 0.12f);
+
+            var core = root.AddComponent<CoreFlag>();
+            var so = new SerializedObject(core);
+            so.FindProperty("rotatingCrystal").objectReferenceValue = crystalTransform;
+            so.FindProperty("healthBarFill").objectReferenceValue = hpFill;
+            so.FindProperty("coreRenderer").objectReferenceValue = coreRenderer;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            return SaveAndDestroy(root, "CoreFlag");
+        }
+
+        static void BuildCommandDeskHUDChild(Transform parent)
+        {
+            var hudGo = new GameObject("CommandDeskHUD");
+            hudGo.transform.SetParent(parent, false);
+            hudGo.transform.localPosition = new Vector3(0, 0.36f, 0);
+            hudGo.transform.localScale = Vector3.one * 0.00075f;
+
+            var canvas = hudGo.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            hudGo.GetComponent<RectTransform>().sizeDelta = new Vector2(400f, 175f);
+
+            var bg = new GameObject("Panel");
+            bg.transform.SetParent(hudGo.transform, false);
+            var bgRect = bg.AddComponent<RectTransform>();
+            bgRect.anchorMin = Vector2.zero;
+            bgRect.anchorMax = Vector2.one;
+            bgRect.offsetMin = Vector2.zero;
+            bgRect.offsetMax = Vector2.zero;
+            bg.AddComponent<Image>().color = new Color(0.04f, 0.1f, 0.18f, 0.82f);
+
+            var vlg = bg.AddComponent<VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(14, 14, 10, 10);
+            vlg.spacing = 6f;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = false;
+            vlg.childForceExpandWidth = true;
+
+            TMP_Text hpText = CreateLabel(bg.transform, "HpText", "ЯДРО: 100/100", 20, FontStyles.Bold, Color.white, 26f);
+
+            var barBg = new GameObject("HpBarBg");
+            barBg.transform.SetParent(bg.transform, false);
+            barBg.AddComponent<RectTransform>().sizeDelta = new Vector2(0, 18f);
+            barBg.AddComponent<Image>().color = new Color(0.15f, 0.18f, 0.22f, 1f);
+
+            var barFillGo = new GameObject("HpBarFill");
+            barFillGo.transform.SetParent(barBg.transform, false);
+            var fillRect = barFillGo.AddComponent<RectTransform>();
+            fillRect.anchorMin = Vector2.zero;
+            fillRect.anchorMax = Vector2.one;
+            fillRect.offsetMin = Vector2.zero;
+            fillRect.offsetMax = Vector2.zero;
+            var fillImg = barFillGo.AddComponent<Image>();
+            fillImg.color = new Color(0.15f, 0.9f, 0.4f);
+            fillImg.type = Image.Type.Filled;
+            fillImg.fillMethod = Image.FillMethod.Horizontal;
+
+            var infoRow = CreateHorizontalRow(bg.transform, "InfoRow", 28f);
+            TMP_Text waveTxt = CreateLabel(infoRow.transform, "WaveTxt", "ВОЛНА: 0/10", 18, FontStyles.Bold, new Color(0.35f, 0.9f, 1f), 26f);
+            TMP_Text resTxt = CreateLabel(infoRow.transform, "ResTxt", "РЕСУРСЫ: 150", 18, FontStyles.Bold, new Color(1f, 0.88f, 0.35f), 26f);
+            TMP_Text phaseTxt = CreateLabel(bg.transform, "PhaseTxt", "ДО ВОЛНЫ: 25 с", 20, FontStyles.Bold, Color.white, 28f);
+
+            var hud = hudGo.AddComponent<CommandDeskHUD>();
+            var so = new SerializedObject(hud);
+            so.FindProperty("hpBarFill").objectReferenceValue = fillImg;
+            so.FindProperty("hpText").objectReferenceValue = hpText;
+            so.FindProperty("waveText").objectReferenceValue = waveTxt;
+            so.FindProperty("resourcesText").objectReferenceValue = resTxt;
+            so.FindProperty("phaseTimerOrEnemiesText").objectReferenceValue = phaseTxt;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static GameObject BuildWallPrefab(Material matBase, Material matEnergy, Material matHp)
+        {
+            var root = new GameObject("DefenseWall");
+            CreatePrimitiveChild(root.transform, "Base", PrimitiveType.Cube,
+                new Vector3(0, 0.012f, 0), new Vector3(0.13f, 0.024f, 0.045f), matBase, false);
+            var shield = CreatePrimitiveChild(root.transform, "EnergyBarrier", PrimitiveType.Cube,
+                new Vector3(0, 0.048f, 0), new Vector3(0.115f, 0.055f, 0.022f), matEnergy, false);
+
+            var hpFill = CreateHealthBar(root.transform, 0.095f, 0.09f, matHp);
+
+            var col = root.AddComponent<BoxCollider>();
+            col.center = new Vector3(0, 0.04f, 0);
+            col.size = new Vector3(0.13f, 0.08f, 0.05f);
+
+            var wall = root.AddComponent<DefenseWall>();
+            var so = new SerializedObject(wall);
+            so.FindProperty("wallRenderer").objectReferenceValue = shield.GetComponent<Renderer>();
+            so.FindProperty("healthBarFill").objectReferenceValue = hpFill;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            return SaveAndDestroy(root, "DefenseWall");
+        }
+
+        static GameObject BuildProjectilePrefab(string name, Material matProj, bool isRocket)
+        {
+            var root = new GameObject(name);
+            if (isRocket)
+            {
+                var body = CreatePrimitiveChild(root.transform, "Visual", PrimitiveType.Capsule,
+                    Vector3.zero, new Vector3(0.018f, 0.028f, 0.018f), matProj, false);
+                body.transform.localRotation = Quaternion.Euler(90f, 0, 0);
+                root.AddComponent<RocketProjectile>();
+            }
+            else
+            {
+                CreatePrimitiveChild(root.transform, "Visual", PrimitiveType.Sphere,
+                    Vector3.zero, Vector3.one * 0.022f, matProj, false);
+                root.AddComponent<TurretProjectile>();
+            }
+            return SaveAndDestroy(root, name);
+        }
+
+        static GameObject BuildCannonPrefab(Material matBase, Material matAccent, GameObject projPrefab, ref int attached)
+        {
+            var root = new GameObject("CannonTurret");
+            var head = new GameObject("TurretHead");
+            head.transform.SetParent(root.transform, false);
+
+            GameObject model = TryAttachNormalizedModel(head.transform, "CannonTurretModel.glb", 0.11f, ref attached);
+            if (model == null)
+            {
+                CreatePrimitiveChild(root.transform, "Base", PrimitiveType.Cylinder,
+                    new Vector3(0, 0.018f, 0), new Vector3(0.085f, 0.018f, 0.085f), matBase, false);
+                head.transform.localPosition = new Vector3(0, 0.052f, 0);
+                CreatePrimitiveChild(head.transform, "Body", PrimitiveType.Cube,
+                    Vector3.zero, new Vector3(0.055f, 0.042f, 0.065f), matAccent, false);
+                var barrel = CreatePrimitiveChild(head.transform, "Barrel", PrimitiveType.Cylinder,
+                    new Vector3(0, 0.005f, 0.048f), new Vector3(0.018f, 0.035f, 0.018f), matBase, false);
+                barrel.transform.localRotation = Quaternion.Euler(90f, 0, 0);
+            }
+
+            var firePoint = new GameObject("FirePoint");
+            firePoint.transform.SetParent(head.transform, false);
+            firePoint.transform.localPosition = model != null ? new Vector3(0, 0.07f, 0.055f) : new Vector3(0, 0.005f, 0.088f);
+
+            var col = root.AddComponent<BoxCollider>();
+            col.center = new Vector3(0, 0.055f, 0);
+            col.size = new Vector3(0.10f, 0.11f, 0.10f);
+
+            var turret = root.AddComponent<CannonTurret>();
+            var so = new SerializedObject(turret);
+            so.FindProperty("turretHead").objectReferenceValue = head.transform;
+            so.FindProperty("firePoint").objectReferenceValue = firePoint.transform;
+            so.FindProperty("projectilePrefab").objectReferenceValue = projPrefab.GetComponent<TurretProjectile>();
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            return SaveAndDestroy(root, "CannonTurret");
+        }
+
+        static GameObject BuildLaserPrefab(Material matBase, Material matLaser, ref int attached)
+        {
+            var root = new GameObject("LaserTower");
+            var head = new GameObject("EmitterHead");
+            head.transform.SetParent(root.transform, false);
+
+            GameObject model = TryAttachNormalizedModel(root.transform, "LaserTowerModel.glb", 0.145f, ref attached);
+            if (model != null)
+            {
+                head.transform.localPosition = new Vector3(0, 0.13f, 0);
+            }
+            else
+            {
+                CreatePrimitiveChild(root.transform, "Base", PrimitiveType.Cylinder,
+                    new Vector3(0, 0.02f, 0), new Vector3(0.08f, 0.02f, 0.08f), matBase, false);
+                CreatePrimitiveChild(root.transform, "Spire", PrimitiveType.Cylinder,
+                    new Vector3(0, 0.065f, 0), new Vector3(0.032f, 0.05f, 0.032f), matBase, false);
+                head.transform.localPosition = new Vector3(0, 0.115f, 0);
+                CreatePrimitiveChild(head.transform, "Crystal", PrimitiveType.Sphere,
+                    Vector3.zero, Vector3.one * 0.04f, matLaser, false);
+            }
+
+            var lr = root.AddComponent<LineRenderer>();
+            lr.sharedMaterial = matLaser;
+            lr.startWidth = 0.009f;
+            lr.endWidth = 0.005f;
+            lr.useWorldSpace = true;
+            lr.enabled = false;
+
+            var col = root.AddComponent<BoxCollider>();
+            col.center = new Vector3(0, 0.07f, 0);
+            col.size = new Vector3(0.09f, 0.14f, 0.09f);
+
+            var tower = root.AddComponent<LaserTower>();
+            var so = new SerializedObject(tower);
+            so.FindProperty("turretHead").objectReferenceValue = head.transform;
+            so.FindProperty("firePoint").objectReferenceValue = head.transform;
+            so.FindProperty("beamLine").objectReferenceValue = lr;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            return SaveAndDestroy(root, "LaserTower");
+        }
+
+        static GameObject BuildCryoPrefab(Material matBase, Material matCryo, Material matPulse, ref int attached)
+        {
+            var root = new GameObject("CryoTower");
+            GameObject model = TryAttachNormalizedModel(root.transform, "CryoTowerModel.glb", 0.125f, ref attached);
+            if (model == null)
+            {
+                CreatePrimitiveChild(root.transform, "Base", PrimitiveType.Cylinder,
+                    new Vector3(0, 0.02f, 0), new Vector3(0.085f, 0.02f, 0.085f), matBase, false);
+                CreatePrimitiveChild(root.transform, "CryoCore", PrimitiveType.Cylinder,
+                    new Vector3(0, 0.065f, 0), new Vector3(0.048f, 0.045f, 0.048f), matCryo, false);
+            }
+
+            var pulseRing = CreatePrimitiveChild(root.transform, "PulseRing", PrimitiveType.Cylinder,
+                new Vector3(0, 0.01f, 0), new Vector3(0.1f, 0.004f, 0.1f), matPulse, false);
+            pulseRing.SetActive(false);
+
+            var col = root.AddComponent<BoxCollider>();
+            col.center = new Vector3(0, 0.06f, 0);
+            col.size = new Vector3(0.095f, 0.12f, 0.095f);
+
+            var cryo = root.AddComponent<CryoTower>();
+            var so = new SerializedObject(cryo);
+            so.FindProperty("pulseRingVisual").objectReferenceValue = pulseRing.transform;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            return SaveAndDestroy(root, "CryoTower");
+        }
+
+        static GameObject BuildRocketPrefab(Material matBase, Material matAccent, GameObject rocketProjPrefab, ref int attached)
+        {
+            var root = new GameObject("RocketLauncher");
+            var head = new GameObject("TurretHead");
+            head.transform.SetParent(root.transform, false);
+
+            GameObject model = TryAttachNormalizedModel(head.transform, "RocketLauncherModel.glb", 0.12f, ref attached);
+            if (model == null)
+            {
+                CreatePrimitiveChild(root.transform, "Base", PrimitiveType.Cylinder,
+                    new Vector3(0, 0.02f, 0), new Vector3(0.09f, 0.02f, 0.09f), matBase, false);
+                head.transform.localPosition = new Vector3(0, 0.06f, 0);
+                CreatePrimitiveChild(head.transform, "Pod", PrimitiveType.Cube,
+                    Vector3.zero, new Vector3(0.07f, 0.055f, 0.075f), matAccent, false);
+            }
+
+            var firePoint = new GameObject("FirePoint");
+            firePoint.transform.SetParent(head.transform, false);
+            firePoint.transform.localPosition = new Vector3(0, 0.085f, 0.045f);
+
+            var col = root.AddComponent<BoxCollider>();
+            col.center = new Vector3(0, 0.06f, 0);
+            col.size = new Vector3(0.10f, 0.12f, 0.10f);
+
+            var turret = root.AddComponent<RocketTurret>();
+            var so = new SerializedObject(turret);
+            so.FindProperty("turretHead").objectReferenceValue = head.transform;
+            so.FindProperty("firePoint").objectReferenceValue = firePoint.transform;
+            so.FindProperty("rocketPrefab").objectReferenceValue = rocketProjPrefab.GetComponent<RocketProjectile>();
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            return SaveAndDestroy(root, "RocketLauncher");
+        }
+
+        static GameObject BuildSpaceMarinePrefab(Material matMarine, GameObject boltPrefab, ref int attached)
+        {
+            var root = new GameObject("SpaceMarine");
+            var body = new GameObject("Visuals");
+            body.transform.SetParent(root.transform, false);
+
+            GameObject model = TryAttachNormalizedModel(body.transform, "SpaceMarineModel.glb", 0.105f, ref attached);
+            if (model == null)
+            {
+                CreatePrimitiveChild(body.transform, "MarineBody", PrimitiveType.Capsule,
+                    new Vector3(0, 0.05f, 0), new Vector3(0.045f, 0.05f, 0.045f), matMarine, false);
+            }
+
+            var firePoint = new GameObject("FirePoint");
+            firePoint.transform.SetParent(body.transform, false);
+            firePoint.transform.localPosition = new Vector3(0.02f, 0.065f, 0.04f);
+
+            var col = root.AddComponent<CapsuleCollider>();
+            col.center = new Vector3(0, 0.052f, 0);
+            col.radius = 0.035f;
+            col.height = 0.105f;
+
+            var marine = root.AddComponent<SpaceMarineDefender>();
+            var so = new SerializedObject(marine);
+            so.FindProperty("turretHead").objectReferenceValue = body.transform;
+            so.FindProperty("firePoint").objectReferenceValue = firePoint.transform;
+            so.FindProperty("boltPrefab").objectReferenceValue = boltPrefab.GetComponent<TurretProjectile>();
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            return SaveAndDestroy(root, "SpaceMarine");
+        }
+
+        static GameObject BuildGroundAlienPrefab(
+            string prefabName, EnemyKind kind, float scale, float hp, float speed, float dmg,
+            int energyReward, int scoreReward, float kbResist,
+            Material matBody, Material matEye, Material matHp)
+        {
+            var root = new GameObject(prefabName);
+            var visuals = new GameObject("Visuals");
+            visuals.transform.SetParent(root.transform, false);
+            visuals.transform.localScale = Vector3.one * scale;
+
+            var body = CreatePrimitiveChild(visuals.transform, "Body", PrimitiveType.Capsule,
+                new Vector3(0, 0.035f, 0), new Vector3(0.038f, 0.035f, 0.038f), matBody, false);
+
+            CreatePrimitiveChild(visuals.transform, "EyeLeft", PrimitiveType.Sphere,
+                new Vector3(-0.009f, 0.052f, 0.017f), Vector3.one * 0.01f, matEye, false);
+            CreatePrimitiveChild(visuals.transform, "EyeRight", PrimitiveType.Sphere,
+                new Vector3(0.009f, 0.052f, 0.017f), Vector3.one * 0.01f, matEye, false);
+
+            var hpFill = CreateHealthBar(root.transform, 0.095f * scale, 0.06f * scale, matHp);
+
+            var col = root.AddComponent<CapsuleCollider>();
+            col.center = new Vector3(0, 0.035f * scale, 0);
+            col.radius = 0.028f * scale;
+            col.height = 0.075f * scale;
+
+            var alien = root.AddComponent<GroundAlien>();
+            var so = new SerializedObject(alien);
+            so.FindProperty("enemyKind").enumValueIndex = (int)kind;
+            so.FindProperty("maxHealth").floatValue = hp;
+            so.FindProperty("moveSpeed").floatValue = speed;
+            so.FindProperty("attackDamage").floatValue = dmg;
+            so.FindProperty("energyReward").intValue = energyReward;
+            so.FindProperty("scoreReward").intValue = scoreReward;
+            so.FindProperty("knockbackResistance").floatValue = kbResist;
+            so.FindProperty("bodyRenderer").objectReferenceValue = body.GetComponent<Renderer>();
+            so.FindProperty("healthBarFill").objectReferenceValue = hpFill;
+            so.FindProperty("visualsRoot").objectReferenceValue = visuals.transform;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            return SaveAndDestroy(root, prefabName);
+        }
+
+        static GameObject BuildFlyingSaucerPrefab(Material matHull, Material matDome, Material matHp)
+        {
+            var root = new GameObject("FlyingSaucer");
+            var disk = new GameObject("SaucerDisk");
+            disk.transform.SetParent(root.transform, false);
+
+            var hull = CreatePrimitiveChild(disk.transform, "Hull", PrimitiveType.Cylinder,
+                Vector3.zero, new Vector3(0.14f, 0.016f, 0.14f), matHull, false);
+            CreatePrimitiveChild(disk.transform, "Dome", PrimitiveType.Sphere,
+                new Vector3(0, 0.018f, 0), new Vector3(0.072f, 0.045f, 0.072f), matDome, false);
+
+            var hpFill = CreateHealthBar(root.transform, 0.075f, 0.09f, matHp);
+
+            var col = root.AddComponent<SphereCollider>();
+            col.radius = 0.095f;
+
+            var rb = root.AddComponent<Rigidbody>();
+            rb.useGravity = false;
+            rb.isKinematic = true;
+
+            var saucer = root.AddComponent<FlyingSaucer>();
+            var so = new SerializedObject(saucer);
+            so.FindProperty("enemyKind").enumValueIndex = (int)EnemyKind.FlyingSaucer;
+            so.FindProperty("maxHealth").floatValue = 40f;
+            so.FindProperty("moveSpeed").floatValue = 0.16f;
+            so.FindProperty("attackDamage").floatValue = 10f;
+            so.FindProperty("energyReward").intValue = 20;
+            so.FindProperty("scoreReward").intValue = 35;
+            so.FindProperty("bodyRenderer").objectReferenceValue = hull.GetComponent<Renderer>();
+            so.FindProperty("healthBarFill").objectReferenceValue = hpFill;
+            so.FindProperty("saucerDisk").objectReferenceValue = disk.transform;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            return SaveAndDestroy(root, "FlyingSaucer");
+        }
+
+        static GameObject BuildPortalPrefab(string name, PortalKind kind, Material matGlow, Material matRim)
+        {
+            var root = new GameObject(name);
+            var ring = new GameObject("PortalVisual");
+            ring.transform.SetParent(root.transform, false);
+
+            if (kind == PortalKind.Surface)
+            {
+                CreatePrimitiveChild(ring.transform, "Rim", PrimitiveType.Cylinder,
+                    Vector3.zero, new Vector3(0.16f, 0.008f, 0.16f), matRim, false);
+                CreatePrimitiveChild(ring.transform, "Vortex", PrimitiveType.Cylinder,
+                    new Vector3(0, 0.005f, 0), new Vector3(0.125f, 0.006f, 0.125f), matGlow, false);
+            }
+            else
+            {
+                var rim = CreatePrimitiveChild(ring.transform, "Rim", PrimitiveType.Cylinder,
+                    Vector3.zero, new Vector3(0.32f, 0.015f, 0.32f), matRim, false);
+                rim.transform.localRotation = Quaternion.Euler(90f, 0, 0);
+
+                var vortex = CreatePrimitiveChild(ring.transform, "Vortex", PrimitiveType.Cylinder,
+                    new Vector3(0, 0, 0.012f), new Vector3(0.26f, 0.012f, 0.26f), matGlow, false);
+                vortex.transform.localRotation = Quaternion.Euler(90f, 0, 0);
+            }
+
+            var spawnPoint = new GameObject("SpawnPoint");
+            spawnPoint.transform.SetParent(root.transform, false);
+            spawnPoint.transform.localPosition = kind == PortalKind.Surface
+                ? new Vector3(0, 0.02f, 0)
+                : new Vector3(0, 0, 0.08f);
+
+            var portal = root.AddComponent<AlienPortal>();
+            var so = new SerializedObject(portal);
+            so.FindProperty("portalKind").enumValueIndex = (int)kind;
+            so.FindProperty("ringVisual").objectReferenceValue = ring.transform;
+            so.FindProperty("spawnPoint").objectReferenceValue = spawnPoint.transform;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            return SaveAndDestroy(root, name);
+        }
+
+        static Transform CreateHealthBar(Transform parent, float yOffset, float width, Material matHp)
+        {
+            var holder = new GameObject("HealthBar");
+            holder.transform.SetParent(parent, false);
+            holder.transform.localPosition = new Vector3(0, yOffset, 0);
+
+            var fill = CreatePrimitiveChild(holder.transform, "Fill", PrimitiveType.Cube,
+                Vector3.zero, new Vector3(width, 0.01f, 0.01f), matHp, false);
+            return fill.transform;
+        }
+
+        static GameObject CreatePrimitiveChild(Transform parent, string name, PrimitiveType type,
+            Vector3 localPos, Vector3 localScale, Material mat, bool keepCollider)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localScale = localScale;
+            if (!keepCollider) Object.DestroyImmediate(go.GetComponent<Collider>());
+            if (mat != null) go.GetComponent<Renderer>().sharedMaterial = mat;
+            return go;
+        }
+
+        static GameObject SaveAndDestroy(GameObject go, string prefabName)
+        {
+            string path = $"{PrefabDir}/{prefabName}.prefab";
+            var prefab = PrefabUtility.SaveAsPrefabAsset(go, path);
+            Object.DestroyImmediate(go);
+            return prefab;
+        }
+
+        static void BuildScene(
+            GameObject corePrefab, GameObject wallPrefab, GameObject cannonPrefab, GameObject laserPrefab,
+            GameObject cryoPrefab, GameObject rocketPrefab, GameObject marinePrefab,
+            GameObject runnerPrefab, GameObject tankPrefab, GameObject bossPrefab, GameObject saucerPrefab,
+            GameObject surfacePortalPrefab, GameObject wallPortalPrefab,
+            Material matGhostValid, Material matGhostInvalid, Material matTable)
+        {
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            var lightGo = new GameObject("Directional Light");
+            var light = lightGo.AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.intensity = 1.25f;
+            lightGo.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+
+            var mrSetup = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/MRTemplateAssets/Prefabs/MR Interaction Setup.prefab");
+            if (mrSetup != null)
+            {
+                PrefabUtility.InstantiatePrefab(mrSetup);
+            }
+            else
+            {
+                var camGo = new GameObject("Main Camera");
+                camGo.tag = "MainCamera";
+                camGo.AddComponent<Camera>();
+                camGo.transform.position = new Vector3(0, 1.45f, 0.35f);
+                camGo.transform.rotation = Quaternion.Euler(35f, 0f, 0f);
+            }
+
+            var permsPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/MRTemplateAssets/Prefabs/Permissions Manager Variant.prefab");
+            if (permsPrefab != null)
+                PrefabUtility.InstantiatePrefab(permsPrefab);
+
+            var table = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            table.name = "EditorTestTable (Auto-Hides on Quest 3)";
+            table.transform.position = new Vector3(0f, 0.85f, 1.15f);
+            table.transform.localScale = new Vector3(1.5f, 0.05f, 1.0f);
+            table.GetComponent<Renderer>().sharedMaterial = matTable;
+            table.AddComponent<EditorOnlyTable>();
+
+            var gameRoot = new GameObject("CommandDeskGame");
+            var gm = gameRoot.AddComponent<GameManager>();
+            var pm = gameRoot.AddComponent<PortalManager>();
+            var wm = gameRoot.AddComponent<WaveManager>();
+            var placement = gameRoot.AddComponent<SurfacePlacementController>();
+            gameRoot.AddComponent<HandSwatter>();
+
+            var soPm = new SerializedObject(pm);
+            soPm.FindProperty("surfacePortalPrefab").objectReferenceValue = surfacePortalPrefab.GetComponent<AlienPortal>();
+            soPm.FindProperty("wallPortalPrefab").objectReferenceValue = wallPortalPrefab.GetComponent<AlienPortal>();
+            soPm.ApplyModifiedPropertiesWithoutUndo();
+
+            var soWm = new SerializedObject(wm);
+            soWm.FindProperty("runnerPrefab").objectReferenceValue = runnerPrefab.GetComponent<EnemyBase>();
+            soWm.FindProperty("tankPrefab").objectReferenceValue = tankPrefab.GetComponent<EnemyBase>();
+            soWm.FindProperty("bossPrefab").objectReferenceValue = bossPrefab.GetComponent<EnemyBase>();
+            soWm.FindProperty("flyingSaucerPrefab").objectReferenceValue = saucerPrefab.GetComponent<EnemyBase>();
+            soWm.FindProperty("portalManager").objectReferenceValue = pm;
+            soWm.ApplyModifiedPropertiesWithoutUndo();
+
+            var soPlace = new SerializedObject(placement);
+            soPlace.FindProperty("coreFlagPrefab").objectReferenceValue = corePrefab.GetComponent<CoreFlag>();
+            soPlace.FindProperty("ghostValidMaterial").objectReferenceValue = matGhostValid;
+            soPlace.FindProperty("ghostInvalidMaterial").objectReferenceValue = matGhostInvalid;
+
+            var configsProp = soPlace.FindProperty("defenseConfigs");
+            configsProp.arraySize = 6;
+            SetDefenseConfig(configsProp.GetArrayElementAtIndex(0), PlacementItemType.DefenseWall, "Стена", 20, wallPrefab);
+            SetDefenseConfig(configsProp.GetArrayElementAtIndex(1), PlacementItemType.SpaceMarine, "Солдат", 40, marinePrefab);
+            SetDefenseConfig(configsProp.GetArrayElementAtIndex(2), PlacementItemType.CannonTurret, "Пушка", 50, cannonPrefab);
+            SetDefenseConfig(configsProp.GetArrayElementAtIndex(3), PlacementItemType.CryoTower, "Крио-башня", 65, cryoPrefab);
+            SetDefenseConfig(configsProp.GetArrayElementAtIndex(4), PlacementItemType.LaserTower, "Лазер", 80, laserPrefab);
+            SetDefenseConfig(configsProp.GetArrayElementAtIndex(5), PlacementItemType.RocketLauncher, "Ракетница", 95, rocketPrefab);
+            soPlace.ApplyModifiedPropertiesWithoutUndo();
+
+            var soGm = new SerializedObject(gm);
+            soGm.FindProperty("portalManager").objectReferenceValue = pm;
+            soGm.FindProperty("waveManager").objectReferenceValue = wm;
+            soGm.FindProperty("placementController").objectReferenceValue = placement;
+            soGm.ApplyModifiedPropertiesWithoutUndo();
+
+            BuildMainMenuCanvas();
+            BuildDefenseMenuCanvas(placement);
+            BuildEndGameCanvas();
+
+            EditorSceneManager.SaveScene(scene, ScenePath);
+        }
+
+        static void SetDefenseConfig(SerializedProperty elem, PlacementItemType type, string name, int cost, GameObject prefab)
+        {
+            elem.FindPropertyRelative("itemType").enumValueIndex = (int)type;
+            elem.FindPropertyRelative("displayName").stringValue = name;
+            elem.FindPropertyRelative("cost").intValue = cost;
+            elem.FindPropertyRelative("prefab").objectReferenceValue = prefab;
+        }
+
+        static GameObject CreateWorldCanvas(string name, Vector3 pos, Vector2 size)
+        {
+            var canvasGo = new GameObject(name);
+            canvasGo.transform.position = pos;
+            canvasGo.transform.localScale = Vector3.one * 0.001f;
+
+            var canvas = canvasGo.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvasGo.GetComponent<RectTransform>().sizeDelta = size;
+            canvasGo.AddComponent<CanvasScaler>();
+            canvasGo.AddComponent<GraphicRaycaster>();
+            canvasGo.AddComponent<TrackedDeviceGraphicRaycaster>();
+            return canvasGo;
+        }
+
+        static GameObject CreatePanel(Transform parent, string name, Color bgColor, int pad = 22, float spacing = 12f)
+        {
+            var panel = new GameObject(name);
+            panel.transform.SetParent(parent, false);
+            var pr = panel.AddComponent<RectTransform>();
+            pr.anchorMin = Vector2.zero;
+            pr.anchorMax = Vector2.one;
+            pr.offsetMin = Vector2.zero;
+            pr.offsetMax = Vector2.zero;
+            panel.AddComponent<Image>().color = bgColor;
+
+            var layout = panel.AddComponent<VerticalLayoutGroup>();
+            layout.padding = new RectOffset(pad, pad, pad, pad);
+            layout.spacing = spacing;
+            layout.childControlWidth = true;
+            layout.childControlHeight = false;
+            layout.childForceExpandWidth = true;
+            return panel;
+        }
+
+        static void BuildMainMenuCanvas()
+        {
+            var canvasGo = CreateWorldCanvas("MainMenuCanvas", new Vector3(0, 1.38f, 0.85f), new Vector2(520f, 390f));
+
+            var mainPanel = CreatePanel(canvasGo.transform, "MainPanel", new Color(0.05f, 0.08f, 0.14f, 0.92f));
+            CreateLabel(mainPanel.transform, "Title", "COMMAND DESK", 36, FontStyles.Bold, new Color(0.25f, 0.9f, 1f), 50f);
+            CreateLabel(mainPanel.transform, "Subtitle", "Настольная защита базы в смешанной реальности", 18, FontStyles.Normal, Color.white, 30f);
+
+            Button btnPlay = CreateSizedButton(mainPanel.transform, "BtnPlay", "ИГРАТЬ", new Color(0.15f, 0.65f, 0.25f), 64f);
+            Button btnRules = CreateSizedButton(mainPanel.transform, "BtnRules", "ПРАВИЛА", new Color(0.18f, 0.45f, 0.72f), 56f);
+            Button btnQuit = CreateSizedButton(mainPanel.transform, "BtnQuit", "ВЫХОД", new Color(0.6f, 0.2f, 0.2f), 56f);
+
+            var rulesPanel = CreatePanel(canvasGo.transform, "RulesPanel", new Color(0.05f, 0.08f, 0.14f, 0.94f));
+            CreateLabel(rulesPanel.transform, "RulesTitle", "ПРАВИЛА ИГРЫ", 28, FontStyles.Bold, new Color(0.3f, 0.9f, 1f), 40f);
+            CreateLabel(rulesPanel.transform, "RulesBody",
+                "1. Установите Ядро (100 HP) на стол.\n" +
+                "2. Перед каждой из 10 волн есть 25 сек на стройку:\n" +
+                "   • Стена (20), Солдат (40), Пушка (50)\n" +
+                "   • Крио (65), Лазер (80), Ракетница (95)\n" +
+                "3. Бейте врагов и летающие тарелки РУКАМИ!\n" +
+                "   Урон зависит от скорости удара. На 5 и 10 волне — Босс!",
+                18, FontStyles.Normal, Color.white, 210f);
+            Button btnBack = CreateSizedButton(rulesPanel.transform, "BtnBack", "НАЗАД", new Color(0.25f, 0.35f, 0.5f), 56f);
+            rulesPanel.SetActive(false);
+
+            var ui = canvasGo.AddComponent<MainMenuUI>();
+            var so = new SerializedObject(ui);
+            so.FindProperty("mainPanel").objectReferenceValue = mainPanel;
+            so.FindProperty("rulesPanel").objectReferenceValue = rulesPanel;
+            so.FindProperty("playButton").objectReferenceValue = btnPlay;
+            so.FindProperty("rulesButton").objectReferenceValue = btnRules;
+            so.FindProperty("quitButton").objectReferenceValue = btnQuit;
+            so.FindProperty("backFromRulesButton").objectReferenceValue = btnBack;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static void BuildDefenseMenuCanvas(SurfacePlacementController placement)
+        {
+            var canvasGo = CreateWorldCanvas("DefenseMenuCanvas", new Vector3(0f, 1.35f, 0.8f), new Vector2(720f, 470f));
+            var panel = CreatePanel(canvasGo.transform, "MenuPanel", new Color(0.06f, 0.09f, 0.15f, 0.9f), 20, 10f);
+
+            CreateLabel(panel.transform, "Title", "COMMAND DESK — СТРОИТЕЛЬСТВО", 26, FontStyles.Bold, new Color(0.3f, 0.9f, 1f), 34f);
+            TMP_Text statsText = CreateLabel(panel.transform, "StatsText", "Волна: 0/10 | Ресурсы: 150 | Ядро: 0", 19, FontStyles.Normal, Color.white, 28f);
+            TMP_Text statusText = CreateLabel(panel.transform, "StatusText", "Установите Ядро (Флаг) на стол!", 18, FontStyles.Italic, new Color(1f, 0.88f, 0.4f), 28f);
+
+            var row1 = CreateHorizontalRow(panel.transform, "DefenseRow1", 64f);
+            Button btnCore = CreateButton(row1.transform, "BtnCore", "Ядро (Флаг)\n[База]", new Color(0.1f, 0.55f, 0.75f));
+            Button btnWall = CreateButton(row1.transform, "BtnWall", "Стена\n20 рес.", new Color(0.18f, 0.52f, 0.78f));
+            Button btnMarine = CreateButton(row1.transform, "BtnMarine", "Солдат\n40 рес.", new Color(0.22f, 0.48f, 0.88f));
+            Button btnCannon = CreateButton(row1.transform, "BtnCannon", "Пушка\n50 рес.", new Color(0.75f, 0.42f, 0.1f));
+
+            var row2 = CreateHorizontalRow(panel.transform, "DefenseRow2", 64f);
+            Button btnCryo = CreateButton(row2.transform, "BtnCryo", "Крио\n65 рес.", new Color(0.15f, 0.55f, 0.8f));
+            Button btnLaser = CreateButton(row2.transform, "BtnLaser", "Лазер\n80 рес.", new Color(0.75f, 0.15f, 0.3f));
+            Button btnRocket = CreateButton(row2.transform, "BtnRocket", "Ракетница\n95 рес.", new Color(0.42f, 0.52f, 0.2f));
+            Button btnCombat = CreateButton(row2.transform, "BtnCombat", "Режим боя\n(руками)", new Color(0.25f, 0.3f, 0.42f));
+
+            var row3 = CreateHorizontalRow(panel.transform, "ActionRow", 58f);
+            Button btnStart = CreateButton(row3.transform, "BtnStartWave", "СТАРТ ВОЛНЫ", new Color(0.15f, 0.65f, 0.25f));
+            Button btnRestart = CreateButton(row3.transform, "BtnRestart", "Заново", new Color(0.55f, 0.2f, 0.2f));
+
+            CreateLabel(panel.transform, "HintText", "Кнопка X/B/Menu (или щипок левой рукой / M) — скрыть/показать меню", 15, FontStyles.Normal, new Color(0.7f, 0.78f, 0.88f), 22f);
+
+            var menuUI = canvasGo.AddComponent<DefenseMenuUI>();
+            var soMenu = new SerializedObject(menuUI);
+            soMenu.FindProperty("menuPanelRoot").objectReferenceValue = panel;
+            soMenu.FindProperty("statusText").objectReferenceValue = statusText;
+            soMenu.FindProperty("statsText").objectReferenceValue = statsText;
+            soMenu.FindProperty("coreFlagButton").objectReferenceValue = btnCore;
+            soMenu.FindProperty("wallButton").objectReferenceValue = btnWall;
+            soMenu.FindProperty("marineButton").objectReferenceValue = btnMarine;
+            soMenu.FindProperty("cannonButton").objectReferenceValue = btnCannon;
+            soMenu.FindProperty("cryoButton").objectReferenceValue = btnCryo;
+            soMenu.FindProperty("laserButton").objectReferenceValue = btnLaser;
+            soMenu.FindProperty("rocketButton").objectReferenceValue = btnRocket;
+            soMenu.FindProperty("combatModeButton").objectReferenceValue = btnCombat;
+            soMenu.FindProperty("startWaveButton").objectReferenceValue = btnStart;
+            soMenu.FindProperty("restartButton").objectReferenceValue = btnRestart;
+            soMenu.FindProperty("placementController").objectReferenceValue = placement;
+            soMenu.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static void BuildEndGameCanvas()
+        {
+            var canvasGo = CreateWorldCanvas("EndGameCanvas", new Vector3(0, 1.38f, 0.8f), new Vector2(520f, 340f));
+            var panel = CreatePanel(canvasGo.transform, "EndPanel", new Color(0.05f, 0.08f, 0.14f, 0.94f));
+
+            TMP_Text title = CreateLabel(panel.transform, "ResultTitle", "ИТОГИ ИГРЫ", 36, FontStyles.Bold, Color.white, 50f);
+            TMP_Text summary = CreateLabel(panel.transform, "SummaryText", "Пройдено волн: 0/10\nУничтожено врагов: 0", 22, FontStyles.Normal, Color.white, 110f);
+
+            var row = CreateHorizontalRow(panel.transform, "EndButtons", 64f);
+            Button btnReplay = CreateButton(row.transform, "BtnReplay", "ЗАНОВО", new Color(0.15f, 0.65f, 0.25f));
+            Button btnMenu = CreateButton(row.transform, "BtnToMenu", "В МЕНЮ", new Color(0.22f, 0.42f, 0.68f));
+
+            panel.SetActive(false);
+
+            var ui = canvasGo.AddComponent<EndGameUI>();
+            var so = new SerializedObject(ui);
+            so.FindProperty("endPanelRoot").objectReferenceValue = panel;
+            so.FindProperty("resultTitleText").objectReferenceValue = title;
+            so.FindProperty("summaryText").objectReferenceValue = summary;
+            so.FindProperty("replayButton").objectReferenceValue = btnReplay;
+            so.FindProperty("mainMenuButton").objectReferenceValue = btnMenu;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static GameObject CreateHorizontalRow(Transform parent, string name, float height)
+        {
+            var row = new GameObject(name);
+            row.transform.SetParent(parent, false);
+            row.AddComponent<RectTransform>().sizeDelta = new Vector2(0, height);
+            var hlg = row.AddComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 10f;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = true;
+            hlg.childForceExpandHeight = true;
+            return row;
+        }
+
+        static TMP_Text CreateLabel(Transform parent, string name, string text, float fontSize, FontStyles style, Color color, float height)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.AddComponent<RectTransform>().sizeDelta = new Vector2(0, height);
+            var tmp = go.AddComponent<TextMeshProUGUI>();
+            tmp.text = text;
+            tmp.fontSize = fontSize;
+            tmp.fontStyle = style;
+            tmp.color = color;
+            tmp.alignment = TextAlignmentOptions.Center;
+            return tmp;
+        }
+
+        static Button CreateSizedButton(Transform parent, string name, string label, Color bgColor, float height)
+        {
+            var btn = CreateButton(parent, name, label, bgColor);
+            btn.GetComponent<RectTransform>().sizeDelta = new Vector2(0, height);
+            return btn;
+        }
+
+        static Button CreateButton(Transform parent, string name, string label, Color bgColor)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.AddComponent<Image>().color = bgColor;
+            var btn = go.AddComponent<Button>();
+
+            var txtGo = new GameObject("Text");
+            txtGo.transform.SetParent(go.transform, false);
+            var txtRect = txtGo.AddComponent<RectTransform>();
+            txtRect.anchorMin = Vector2.zero;
+            txtRect.anchorMax = Vector2.one;
+            txtRect.offsetMin = new Vector2(6, 4);
+            txtRect.offsetMax = new Vector2(-6, -4);
+
+            var tmp = txtGo.AddComponent<TextMeshProUGUI>();
+            tmp.text = label;
+            tmp.fontSize = 17;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.color = Color.white;
+            tmp.alignment = TextAlignmentOptions.Center;
+            return btn;
+        }
+    }
+}
+#endif

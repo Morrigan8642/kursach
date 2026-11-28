@@ -1,0 +1,217 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &933016110279859337
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2626386803205885432}
+  m_Layer: 0
+  m_Name: Visuals
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2626386803205885432
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 933016110279859337}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 819749080960416004}
+  - {fileID: 4061705330573145827}
+  m_Father: {fileID: 5650350961753433981}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2579831036172997028
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5650350961753433981}
+  - component: {fileID: 263865751942054624}
+  - component: {fileID: 4770188536338442311}
+  m_Layer: 0
+  m_Name: SpaceMarine
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5650350961753433981
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2579831036172997028}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 2626386803205885432}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!136 &263865751942054624
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2579831036172997028}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.035
+  m_Height: 0.105
+  m_Direction: 1
+  m_Center: {x: 0, y: 0.052, z: 0}
+--- !u!114 &4770188536338442311
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2579831036172997028}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e4280a7623f40ae46bf7f8808f88cf29, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AlienDefenseMR.SpaceMarineDefender
+  range: 0.55
+  turnSpeed: 12
+  targetGroundOnly: 1
+  turretHead: {fileID: 2626386803205885432}
+  firePoint: {fileID: 4061705330573145827}
+  boltPrefab: {fileID: 9179483029828118630, guid: 28673cf43a8b1a747b575ae89736a45a, type: 3}
+  fireRate: 2.6
+  damage: 11
+--- !u!1 &4040077236161098723
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4061705330573145827}
+  m_Layer: 0
+  m_Name: FirePoint
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4061705330573145827
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4040077236161098723}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.02, y: 0.065, z: 0.04}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2626386803205885432}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &4816894278351401280
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 2626386803205885432}
+    m_Modifications:
+    - target: {fileID: -3910990755373119420, guid: e715942dead6b4c4eb7f329d9e54e918, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.05044778
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: e715942dead6b4c4eb7f329d9e54e918, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.05044778
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: e715942dead6b4c4eb7f329d9e54e918, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 0.05044778
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: e715942dead6b4c4eb7f329d9e54e918, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -0.00010128878
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: e715942dead6b4c4eb7f329d9e54e918, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.013141412
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: e715942dead6b4c4eb7f329d9e54e918, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -0.0025994498
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: e715942dead6b4c4eb7f329d9e54e918, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: e715942dead6b4c4eb7f329d9e54e918, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: e715942dead6b4c4eb7f329d9e54e918, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: e715942dead6b4c4eb7f329d9e54e918, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: e715942dead6b4c4eb7f329d9e54e918, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: e715942dead6b4c4eb7f329d9e54e918, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3910990755373119420, guid: e715942dead6b4c4eb7f329d9e54e918, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8771091787928289351, guid: e715942dead6b4c4eb7f329d9e54e918, type: 3}
+      propertyPath: m_Name
+      value: SpaceMarineModel
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: -4161369568681901532, guid: e715942dead6b4c4eb7f329d9e54e918, type: 3}
+--- !u!4 &819749080960416004 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -3910990755373119420, guid: e715942dead6b4c4eb7f329d9e54e918, type: 3}
+  m_PrefabInstance: {fileID: 4816894278351401280}
+  m_PrefabAsset: {fileID: 0}

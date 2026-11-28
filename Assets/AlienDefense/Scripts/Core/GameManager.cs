@@ -1,0 +1,272 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace AlienDefenseMR
+{
+    /// <summary>
+    /// Central game state machine for Command Desk / Alien Defense MR:
+    /// MainMenu -> PlaceCore -> Preparation (25s timer) <-> WaveInProgress (10 waves, Boss on 5 & 10) -> Victory / GameOver.
+    /// </summary>
+    public class GameManager : MonoBehaviour
+    {
+        public static GameManager Instance { get; private set; }
+
+        [Header("Economy & Rules")]
+        [SerializeField] int startingEnergy = 150;
+        [SerializeField] int waveClearBonus = 50;
+        [SerializeField] int totalWaves = 10;
+        [SerializeField] float buildPhaseDuration = 25f;
+        [SerializeField] float playZoneRadius = 0.55f;
+
+        [Header("References")]
+        [SerializeField] PortalManager portalManager;
+        [SerializeField] WaveManager waveManager;
+        [SerializeField] SurfacePlacementController placementController;
+
+        public GamePhase CurrentPhase { get; private set; } = GamePhase.MainMenu;
+        public int Energy { get; private set; }
+        public int Score { get; private set; }
+        public int EnemiesKilled { get; private set; }
+        public int WavesCleared { get; private set; }
+        public int CurrentWave => waveManager != null ? waveManager.CurrentWave : 0;
+        public int TotalWaves => totalWaves;
+        public int RemainingEnemies => waveManager != null ? waveManager.RemainingEnemies : 0;
+        public float BuildTimerRemaining { get; private set; }
+        public float PlayZoneRadius => playZoneRadius;
+        public CoreFlag ActiveCore { get; private set; }
+        public Bounds? TableBounds { get; private set; }
+        public float TableSurfaceY { get; private set; }
+
+        readonly List<GameObject> spawnedDefenses = new();
+
+        public event Action<GamePhase> OnPhaseChanged;
+        public event Action<int> OnEnergyChanged;
+        public event Action<int> OnScoreChanged;
+        public event Action<string> OnStatusMessage;
+
+        void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            Instance = this;
+        }
+
+        void Start()
+        {
+            if (portalManager == null) portalManager = FindAnyObjectByType<PortalManager>();
+            if (waveManager == null) waveManager = FindAnyObjectByType<WaveManager>();
+            if (placementController == null) placementController = FindAnyObjectByType<SurfacePlacementController>();
+
+            GoToMainMenu();
+        }
+
+        void Update()
+        {
+            if (CurrentPhase == GamePhase.Preparation && ActiveCore != null)
+            {
+                BuildTimerRemaining -= Time.deltaTime;
+                if (BuildTimerRemaining <= 0f)
+                {
+                    BuildTimerRemaining = 0f;
+                    StartNextWave();
+                }
+            }
+        }
+
+        public void GoToMainMenu()
+        {
+            CleanupSession();
+            SetPhase(GamePhase.MainMenu);
+            if (placementController != null)
+                placementController.SelectItem(PlacementItemType.None);
+        }
+
+        public void StartNewGame()
+        {
+            CleanupSession();
+
+            Energy = startingEnergy;
+            Score = 0;
+            EnemiesKilled = 0;
+            WavesCleared = 0;
+            BuildTimerRemaining = buildPhaseDuration;
+
+            OnEnergyChanged?.Invoke(Energy);
+            OnScoreChanged?.Invoke(Score);
+
+            SetPhase(GamePhase.PlaceCore);
+            if (placementController != null)
+                placementController.SelectItem(PlacementItemType.CoreFlag);
+
+            Notify("Установите Ядро (Флаг) на стол!");
+        }
+
+        // Kept for compatibility with UI buttons
+        public void ResetGame() => StartNewGame();
+
+        void CleanupSession()
+        {
+            if (waveManager != null) waveManager.StopAllWaves();
+            if (portalManager != null) portalManager.ClearPortals();
+
+            foreach (var def in spawnedDefenses)
+            {
+                if (def != null) Destroy(def);
+            }
+            spawnedDefenses.Clear();
+
+            if (ActiveCore != null)
+            {
+                Destroy(ActiveCore.gameObject);
+                ActiveCore = null;
+            }
+
+            TableBounds = null;
+        }
+
+        public void RegisterCore(CoreFlag core, Bounds? surfaceBounds)
+        {
+            if (ActiveCore != null)
+                Destroy(ActiveCore.gameObject);
+
+            ActiveCore = core;
+            TableBounds = surfaceBounds;
+            TableSurfaceY = core.transform.position.y;
+
+            core.OnCoreDestroyed += HandleCoreDestroyed;
+
+            BuildTimerRemaining = buildPhaseDuration;
+            SetPhase(GamePhase.Preparation);
+            if (placementController != null)
+                placementController.SelectItem(PlacementItemType.CannonTurret);
+
+            Notify($"База установлена! {Mathf.CeilToInt(buildPhaseDuration)} сек на подготовку (или нажмите «СТАРТ»).");
+        }
+
+        public void RegisterDefense(GameObject defenseObj)
+        {
+            if (defenseObj != null)
+                spawnedDefenses.Add(defenseObj);
+        }
+
+        public bool CanAfford(int cost) => Energy >= cost;
+
+        public bool SpendEnergy(int cost)
+        {
+            if (Energy < cost) return false;
+            Energy -= cost;
+            OnEnergyChanged?.Invoke(Energy);
+            return true;
+        }
+
+        public void AddEnergy(int amount)
+        {
+            Energy += amount;
+            OnEnergyChanged?.Invoke(Energy);
+        }
+
+        public void AddScore(int points)
+        {
+            Score += points;
+            OnScoreChanged?.Invoke(Score);
+        }
+
+        public void RegisterEnemyKill()
+        {
+            EnemiesKilled++;
+        }
+
+        public void StartNextWave()
+        {
+            if (ActiveCore == null)
+            {
+                Notify("Сначала установите Ядро на стол!");
+                return;
+            }
+
+            if (CurrentPhase == GamePhase.WaveInProgress)
+                return;
+
+            if (CurrentPhase == GamePhase.Victory || CurrentPhase == GamePhase.GameOver)
+            {
+                StartNewGame();
+                return;
+            }
+
+            int nextWaveNumber = (waveManager != null ? waveManager.CurrentWave : 0) + 1;
+            if (nextWaveNumber > totalWaves)
+            {
+                SetPhase(GamePhase.Victory);
+                Notify("ПОБЕДА! Все 10 волн отбиты!");
+                return;
+            }
+
+            if (portalManager != null)
+            {
+                portalManager.SpawnPortalsForWave(
+                    ActiveCore.transform.position,
+                    TableBounds,
+                    nextWaveNumber);
+            }
+
+            SetPhase(GamePhase.WaveInProgress);
+            bool isBossWave = nextWaveNumber == 5 || nextWaveNumber == 10;
+            Notify(isBossWave
+                ? $"ВОЛНА {nextWaveNumber}/{totalWaves}: ВНИМАНИЕ — ИДЁТ БОСС!"
+                : $"Волна {nextWaveNumber}/{totalWaves}: Порталы открыты!");
+
+            if (waveManager != null)
+                waveManager.StartWave(nextWaveNumber, HandleWaveCleared);
+        }
+
+        void HandleWaveCleared(int clearedWave)
+        {
+            if (CurrentPhase == GamePhase.GameOver) return;
+
+            WavesCleared = clearedWave;
+            if (portalManager != null) portalManager.ClearPortals();
+
+            AddEnergy(waveClearBonus);
+            AddScore(clearedWave * 100);
+
+            if (clearedWave >= totalWaves)
+            {
+                SetPhase(GamePhase.Victory);
+                Notify($"ПОБЕДА! Пройдено волн: {WavesCleared}, уничтожено врагов: {EnemiesKilled}");
+            }
+            else
+            {
+                BuildTimerRemaining = buildPhaseDuration;
+                SetPhase(GamePhase.Preparation);
+                Notify($"Волна {clearedWave} отбита! +{waveClearBonus} ресурсов. 25 сек на укрепление базы.");
+            }
+        }
+
+        void HandleCoreDestroyed()
+        {
+            if (CurrentPhase == GamePhase.GameOver) return;
+
+            if (waveManager != null) waveManager.StopAllWaves();
+            if (portalManager != null) portalManager.ClearPortals();
+
+            SetPhase(GamePhase.GameOver);
+            Notify($"Ядро уничтожено! Пройдено волн: {WavesCleared}");
+        }
+
+        void SetPhase(GamePhase phase)
+        {
+            CurrentPhase = phase;
+            OnPhaseChanged?.Invoke(phase);
+        }
+
+        public void Notify(string message)
+        {
+            Debug.Log($"[CommandDesk] {message}");
+            OnStatusMessage?.Invoke(message);
+        }
+    }
+}
