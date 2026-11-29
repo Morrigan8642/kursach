@@ -998,6 +998,10 @@ namespace AlienDefenseMR.Editor
             var wm = gameRoot.AddComponent<WaveManager>();
             var placement = gameRoot.AddComponent<SurfacePlacementController>();
             gameRoot.AddComponent<HandSwatter>();
+            var grabber = gameRoot.AddComponent<HandGrabController>();
+            var soGrab = new SerializedObject(grabber);
+            soGrab.FindProperty("placementController").objectReferenceValue = placement;
+            soGrab.ApplyModifiedPropertiesWithoutUndo();
 
             var soPm = new SerializedObject(pm);
             soPm.FindProperty("surfacePortalPrefab").objectReferenceValue = surfacePortalPrefab.GetComponent<AlienPortal>();

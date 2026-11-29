@@ -77,7 +77,16 @@ namespace AlienDefenseMR
             float rad = angleDeg * Mathf.Deg2Rad;
             Vector3 dir = new Vector3(Mathf.Cos(rad), 0f, Mathf.Sin(rad));
 
-            if (tableBounds.HasValue)
+            TableZone? zone = GameManager.Instance != null ? GameManager.Instance.ActiveTableZone : null;
+            if (zone.HasValue)
+            {
+                TableZone tz = zone.Value;
+                float maxR = Mathf.Min(maxSurfacePortalDistance, Mathf.Max(tz.size.x, tz.size.y) * 0.45f);
+                Vector3 candidate = tz.ClampPoint(corePos + dir * Mathf.Max(minSurfacePortalDistance, maxR), 0.08f);
+                candidate.y = corePos.y + 0.01f;
+                spawnPos = candidate;
+            }
+            else if (tableBounds.HasValue)
             {
                 Bounds b = tableBounds.Value;
                 float maxRadiusX = Mathf.Max(0.25f, b.extents.x - 0.08f);

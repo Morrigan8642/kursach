@@ -22,9 +22,12 @@ namespace AlienDefenseMR
 
         Rigidbody rb;
         bool isSwatted;
+        bool isThrown;
         float swattedTimer;
         float flightTime;
         float bobPhase;
+
+        public bool IsGrabbed { get; private set; }
 
         // Orbit parameters
         float orbitRadius;
@@ -87,6 +90,13 @@ namespace AlienDefenseMR
                 saucerDisk.Rotate(Vector3.up, saucerSpinSpeed * Time.deltaTime, Space.Self);
 
             if (IsDead) return;
+
+            if (IsGrabbed)
+            {
+                if (laserBeam != null && laserBeam.enabled)
+                    laserBeam.enabled = false;
+                return;
+            }
 
             if (isSwatted)
             {
@@ -201,9 +211,55 @@ namespace AlienDefenseMR
             laserBeamTimer = 0.22f;
         }
 
+        public void BeginGrab()
+        {
+            if (IsDead) return;
+            IsGrabbed = true;
+            isSwatted = false;
+            isThrown = false;
+            rb.isKinematic = true;
+            rb.useGravity = false;
+            if (laserBeam != null) laserBeam.enabled = false;
+        }
+
+        public void UpdateGrabPose(Vector3 handPos, Quaternion handRot)
+        {
+            if (!IsGrabbed || IsDead) return;
+            // Slight panicked rattle while held in the player's hand
+            Vector3 jitter = new Vector3(
+                Mathf.Sin(Time.time * 42f),
+                Mathf.Cos(Time.time * 37f),
+                Mathf.Sin(Time.time * 49f)) * 0.004f;
+            transform.position = Vector3.Lerp(transform.position, handPos + jitter, 22f * Time.deltaTime);
+            transform.rotation = Quaternion.Slerp(transform.rotation, handRot, 18f * Time.deltaTime);
+        }
+
+        public void ReleaseThrow(Vector3 throwVelocity)
+        {
+            if (!IsGrabbed || IsDead) return;
+            IsGrabbed = false;
+            isSwatted = true;
+            isThrown = true;
+            swattedTimer = 1.6f;
+
+            rb.isKinematic = false;
+            rb.useGravity = true;
+
+            Vector3 impulse = throwVelocity.magnitude > 0.25f
+                ? throwVelocity * 1.45f
+                : (Camera.main != null ? Camera.main.transform.forward : transform.forward) * 2.4f + Vector3.up * 0.8f;
+
+            impulse = Vector3.ClampMagnitude(impulse, 9.5f);
+            rb.AddForce(impulse, ForceMode.VelocityChange);
+            rb.AddTorque(Random.onUnitSphere * 18f, ForceMode.Impulse);
+
+            if (bodyRenderer != null && bodyRenderer.material.HasProperty("_BaseColor"))
+                bodyRenderer.material.SetColor("_BaseColor", new Color(1f, 0.35f, 0.05f));
+        }
+
         public void SwatByHand(Vector3 handVelocity, float swatDamage)
         {
-            if (IsDead || isSwatted) return;
+            if (IsDead || isSwatted || IsGrabbed) return;
 
             CurrentHealth -= swatDamage;
             isSwatted = true;
@@ -233,6 +289,17 @@ namespace AlienDefenseMR
         {
             if (isSwatted && !IsDead)
             {
+                if (isThrown)
+                {
+                    // Thrown saucer deals splash explosion damage to nearby enemies!
+                    var cols = Physics.OverlapSphere(transform.position, 0.24f);
+                    for (int i = 0; i < cols.Length; i++)
+                    {
+                        var other = cols[i].GetComponentInParent<EnemyBase>();
+                        if (other != null && other != this && !other.IsDead)
+                            other.TakeDamage(55f);
+                    }
+                }
                 Die(rewardPlayer: true);
             }
         }

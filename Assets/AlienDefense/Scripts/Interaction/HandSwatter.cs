@@ -138,6 +138,10 @@ namespace AlienDefenseMR
                 var enemy = col.GetComponentInParent<EnemyBase>();
                 if (enemy == null || enemy.IsDead) continue;
 
+                // Do not swat a saucer that the player is currently holding in their hand
+                if (enemy is FlyingSaucer grabbedSaucer && grabbedSaucer.IsGrabbed)
+                    continue;
+
                 // Flying saucers can be swatted on contact/slap; ground aliens require slight swing
                 if (enemy.IsGroundEnemy && speed < minSwingSpeed)
                     continue;

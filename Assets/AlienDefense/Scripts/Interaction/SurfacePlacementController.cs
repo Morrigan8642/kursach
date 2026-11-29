@@ -45,8 +45,8 @@ namespace AlienDefenseMR
         GameObject ghostInstance;
         Renderer[] ghostRenderers;
         LineRenderer aimLine;
+        LineRenderer tableBorderLine;
         readonly List<ARRaycastHit> arHits = new();
-        readonly List<Vector3> placedPositions = new();
 
         // Native OpenXR InputSystem actions using exact XRI usage bindings
         InputAction placeTriggerAction;
@@ -109,6 +109,7 @@ namespace AlienDefenseMR
 
             CreateGhost();
             CreateAimLine();
+            CreateTableBorderLine();
             TryGetHandSubsystem();
             AutoFindAimTransform();
         }
@@ -119,6 +120,8 @@ namespace AlienDefenseMR
                 arRaycastManager = FindAnyObjectByType<ARRaycastManager>();
             if (boundingBoxManager == null)
                 boundingBoxManager = FindAnyObjectByType<ARBoundingBoxManager>();
+
+            UpdateTableBorderVisual();
 
             if (SelectedItem == PlacementItemType.None || DefenseMenuUI.IsAnyMenuOpen)
             {
@@ -155,7 +158,7 @@ namespace AlienDefenseMR
             }
 
             Ray aimRay = GetAimRay();
-            bool hasHit = TryGetSurfaceHit(aimRay, out Vector3 hitPos, out Vector3 hitNormal, out Bounds? surfaceBounds);
+            bool hasHit = TryGetSurfaceHit(aimRay, out Vector3 hitPos, out Vector3 hitNormal, out Bounds? surfaceBounds, out TableZone? tableZone);
             bool valid = hasHit && IsPlacementValid(hitPos, hitNormal);
 
             if (hasHit && ghostInstance != null)
@@ -183,7 +186,7 @@ namespace AlienDefenseMR
 
             if (valid && WasPlaceInputPressedThisFrame())
             {
-                PlaceSelectedItem(hitPos, surfaceBounds);
+                PlaceSelectedItem(hitPos, surfaceBounds, tableZone);
             }
         }
 
@@ -196,8 +199,6 @@ namespace AlienDefenseMR
         {
             SelectedItem = itemType;
             ignorePlaceUntilTime = Time.time + 0.35f;
-            if (itemType == PlacementItemType.CoreFlag)
-                placedPositions.Clear();
         }
 
         public DefenseConfig GetDefenseConfig(PlacementItemType type)
@@ -218,7 +219,7 @@ namespace AlienDefenseMR
             }
         }
 
-        void PlaceSelectedItem(Vector3 position, Bounds? surfaceBounds)
+        void PlaceSelectedItem(Vector3 position, Bounds? surfaceBounds, TableZone? tableZone)
         {
             if (GameManager.Instance == null) return;
 
@@ -226,9 +227,7 @@ namespace AlienDefenseMR
             {
                 if (coreFlagPrefab == null) return;
                 var core = Instantiate(coreFlagPrefab, position, Quaternion.identity);
-                placedPositions.Clear();
-                placedPositions.Add(position);
-                GameManager.Instance.RegisterCore(core, surfaceBounds);
+                GameManager.Instance.RegisterCore(core, surfaceBounds, tableZone);
                 return;
             }
 
@@ -242,8 +241,45 @@ namespace AlienDefenseMR
             }
 
             var defense = Instantiate(cfg.prefab, position, Quaternion.identity);
-            placedPositions.Add(position);
             GameManager.Instance.RegisterDefense(defense);
+        }
+
+        public bool IsPositionValidForDefense(Vector3 pos, GameObject ignoreDefense = null)
+        {
+            if (GameManager.Instance == null || GameManager.Instance.ActiveCore == null)
+                return false;
+
+            if (GameManager.Instance.ActiveTableZone.HasValue)
+            {
+                TableZone zone = GameManager.Instance.ActiveTableZone.Value;
+                if (!zone.Contains(pos, 0.03f))
+                    return false;
+                if (Mathf.Abs(pos.y - zone.center.y) > 0.14f)
+                    return false;
+            }
+            else
+            {
+                Vector3 corePos = GameManager.Instance.ActiveCore.transform.position;
+                float flatDist = Vector2.Distance(new Vector2(pos.x, pos.z), new Vector2(corePos.x, corePos.z));
+                if (flatDist > GameManager.Instance.PlayZoneRadius)
+                    return false;
+            }
+
+            // Spacing against Core
+            if (Vector3.Distance(GameManager.Instance.ActiveCore.transform.position, pos) < minSpacingBetweenObjects)
+                return false;
+
+            // Spacing against all live defenses
+            var defenses = GameManager.Instance.SpawnedDefenses;
+            for (int i = 0; i < defenses.Count; i++)
+            {
+                var def = defenses[i];
+                if (def == null || def == ignoreDefense) continue;
+                if (Vector3.Distance(def.transform.position, pos) < minSpacingBetweenObjects)
+                    return false;
+            }
+
+            return true;
         }
 
         bool IsPlacementValid(Vector3 pos, Vector3 normal)
@@ -257,32 +293,21 @@ namespace AlienDefenseMR
                 if (cfg == null || GameManager.Instance == null || !GameManager.Instance.CanAfford(cfg.cost))
                     return false;
 
-                if (GameManager.Instance.ActiveCore != null)
-                {
-                    Vector3 corePos = GameManager.Instance.ActiveCore.transform.position;
-                    float flatDist = Vector2.Distance(new Vector2(pos.x, pos.z), new Vector2(corePos.x, corePos.z));
-                    if (flatDist > GameManager.Instance.PlayZoneRadius)
-                        return false;
-                }
-            }
-
-            foreach (var existing in placedPositions)
-            {
-                if (Vector3.Distance(existing, pos) < minSpacingBetweenObjects)
-                    return false;
+                return IsPositionValidForDefense(pos);
             }
 
             return true;
         }
 
-        bool TryGetSurfaceHit(Ray aimRay, out Vector3 hitPos, out Vector3 hitNormal, out Bounds? surfaceBounds)
+        bool TryGetSurfaceHit(Ray aimRay, out Vector3 hitPos, out Vector3 hitNormal, out Bounds? surfaceBounds, out TableZone? tableZone)
         {
             hitPos = Vector3.zero;
             hitNormal = Vector3.up;
             surfaceBounds = null;
+            tableZone = null;
 
             // 1. TOP surface of Meta Quest 3 Space Setup ARBoundingBoxes (Tables / Desks)
-            if (TryRaycastBoundingBoxTops(aimRay, out hitPos, out surfaceBounds))
+            if (TryRaycastBoundingBoxTops(aimRay, out hitPos, out surfaceBounds, out tableZone))
             {
                 hitNormal = Vector3.up;
                 return true;
@@ -322,7 +347,11 @@ namespace AlienDefenseMR
                     hitPos = chosen.Value.pose.position;
                     hitNormal = Vector3.up;
                     if (p != null)
+                    {
                         surfaceBounds = new Bounds(p.center, new Vector3(p.size.x, 0.1f, p.size.y));
+                        Vector3 planeCenter = new Vector3(p.center.x, hitPos.y, p.center.z);
+                        tableZone = new TableZone(planeCenter, p.transform.rotation, p.size);
+                    }
                     return true;
                 }
             }
@@ -339,6 +368,9 @@ namespace AlienDefenseMR
                     hitPos = physHit.point;
                     hitNormal = physHit.normal;
                     surfaceBounds = physHit.collider.bounds;
+                    var b = physHit.collider.bounds;
+                    Vector3 colCenter = new Vector3(b.center.x, hitPos.y, b.center.z);
+                    tableZone = new TableZone(colCenter, physHit.collider.transform.rotation, new Vector2(b.size.x, b.size.z));
                     return true;
                 }
             }
@@ -351,17 +383,22 @@ namespace AlienDefenseMR
                 Vector3 pt = aimRay.GetPoint(enter);
                 hitPos = pt;
                 hitNormal = Vector3.up;
-                surfaceBounds = new Bounds(pt, new Vector3(1.4f, 0.05f, 1.1f));
+                surfaceBounds = new Bounds(pt, new Vector3(1.25f, 0.05f, 0.80f));
+                Quaternion yaw = Camera.main != null
+                    ? Quaternion.Euler(0f, Camera.main.transform.eulerAngles.y, 0f)
+                    : Quaternion.identity;
+                tableZone = new TableZone(pt, yaw, new Vector2(1.25f, 0.80f));
                 return true;
             }
 
             return false;
         }
 
-        bool TryRaycastBoundingBoxTops(Ray aimRay, out Vector3 hitPos, out Bounds? boxBounds)
+        bool TryRaycastBoundingBoxTops(Ray aimRay, out Vector3 hitPos, out Bounds? boxBounds, out TableZone? tableZone)
         {
             hitPos = Vector3.zero;
             boxBounds = null;
+            tableZone = null;
 
             if (boundingBoxManager == null || !boundingBoxManager.enabled)
                 return false;
@@ -396,7 +433,9 @@ namespace AlienDefenseMR
 
                     bestDist = dist;
                     hitPos = worldHit;
-                    boxBounds = new Bounds(new Vector3(t.position.x, worldHit.y, t.position.z), new Vector3(box.size.x, 0.1f, box.size.z));
+                    Vector3 topCenter = new Vector3(t.position.x, worldHit.y, t.position.z);
+                    boxBounds = new Bounds(topCenter, new Vector3(box.size.x, 0.1f, box.size.z));
+                    tableZone = new TableZone(topCenter, t.rotation, new Vector2(box.size.x, box.size.z));
                     found = true;
                 }
             }
@@ -568,6 +607,53 @@ namespace AlienDefenseMR
             var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
             if (shader != null) aimLine.material = new Material(shader);
             aimLine.enabled = false;
+        }
+
+        void CreateTableBorderLine()
+        {
+            var go = new GameObject("TableZoneNeonBorder");
+            go.transform.SetParent(transform, false);
+            tableBorderLine = go.AddComponent<LineRenderer>();
+            tableBorderLine.positionCount = 4;
+            tableBorderLine.loop = true;
+            tableBorderLine.startWidth = 0.007f;
+            tableBorderLine.endWidth = 0.007f;
+            tableBorderLine.useWorldSpace = true;
+            var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+            if (shader != null)
+            {
+                var mat = new Material(shader);
+                Color neon = new Color(0.15f, 0.92f, 1f, 0.95f);
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", neon);
+                else mat.color = neon;
+                tableBorderLine.material = mat;
+            }
+            tableBorderLine.startColor = new Color(0.15f, 0.95f, 1f, 0.9f);
+            tableBorderLine.endColor = new Color(0.25f, 0.65f, 1f, 0.9f);
+            tableBorderLine.enabled = false;
+        }
+
+        void UpdateTableBorderVisual()
+        {
+            if (tableBorderLine == null) return;
+
+            bool hasZone = GameManager.Instance != null && GameManager.Instance.ActiveTableZone.HasValue;
+            bool show = hasZone && (
+                SelectedItem != PlacementItemType.None ||
+                GameManager.Instance.CurrentPhase == GamePhase.Preparation ||
+                HandGrabController.IsRelocatingBuilding);
+
+            tableBorderLine.enabled = show;
+            if (!show) return;
+
+            Vector3[] corners = GameManager.Instance.ActiveTableZone.Value.GetCorners(0.006f);
+            for (int i = 0; i < 4; i++)
+                tableBorderLine.SetPosition(i, corners[i]);
+
+            float pulse = 0.72f + Mathf.Sin(Time.time * 3.2f) * 0.22f;
+            Color c = new Color(0.15f * pulse, 0.95f * pulse, 1f * pulse, 0.9f);
+            tableBorderLine.startColor = c;
+            tableBorderLine.endColor = c;
         }
 
         void SetGhostVisible(bool visible)

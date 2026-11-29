@@ -37,7 +37,9 @@ namespace AlienDefenseMR
         public float PlayZoneRadius => playZoneRadius;
         public CoreFlag ActiveCore { get; private set; }
         public Bounds? TableBounds { get; private set; }
+        public TableZone? ActiveTableZone { get; private set; }
         public float TableSurfaceY { get; private set; }
+        public IReadOnlyList<GameObject> SpawnedDefenses => spawnedDefenses;
 
         readonly List<GameObject> spawnedDefenses = new();
 
@@ -127,15 +129,17 @@ namespace AlienDefenseMR
             }
 
             TableBounds = null;
+            ActiveTableZone = null;
         }
 
-        public void RegisterCore(CoreFlag core, Bounds? surfaceBounds)
+        public void RegisterCore(CoreFlag core, Bounds? surfaceBounds, TableZone? tableZone = null)
         {
             if (ActiveCore != null)
                 Destroy(ActiveCore.gameObject);
 
             ActiveCore = core;
             TableBounds = surfaceBounds;
+            ActiveTableZone = tableZone;
             TableSurfaceY = core.transform.position.y;
 
             core.OnCoreDestroyed += HandleCoreDestroyed;
