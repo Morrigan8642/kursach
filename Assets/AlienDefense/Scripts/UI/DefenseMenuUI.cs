@@ -39,6 +39,8 @@ namespace AlienDefenseMR
         [SerializeField] Button cryoButton;
         [SerializeField] Button rocketButton;
         [SerializeField] Button marineButton;
+        [SerializeField] Button engineerButton;
+        [SerializeField] Button sniperButton;
         [SerializeField] Button combatModeButton;
 
         [Header("Action Buttons")]
@@ -224,6 +226,12 @@ namespace AlienDefenseMR
 
             if (marineButton != null)
                 marineButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.SpaceMarine, "Выбрано: Солдат (40)"));
+
+            if (engineerButton != null)
+                engineerButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.SpaceEngineer, "Выбрано: Инженер-ремонтник (55)"));
+
+            if (sniperButton != null)
+                sniperButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.SniperTrooper, "Выбрано: Снайпер (75)"));
 
             if (combatModeButton != null)
                 combatModeButton.onClick.AddListener(() =>

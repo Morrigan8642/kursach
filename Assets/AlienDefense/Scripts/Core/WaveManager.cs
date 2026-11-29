@@ -6,16 +6,18 @@ using UnityEngine;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Manages 10 escalating waves of Ground Runners, Heavy Tanks, Flying Saucers,
-    /// and a Boss on Wave 5 and Wave 10.
+    /// Manages 10 escalating waves of Insectoid Runners, Alien Invaders, Heavy Brute Tanks,
+    /// Bosses (Waves 5 & 10), Classic Flying Saucers, and Armored Assault Saucers.
     /// </summary>
     public class WaveManager : MonoBehaviour
     {
         [Header("Enemy Prefabs")]
         [SerializeField] EnemyBase runnerPrefab;
+        [SerializeField] EnemyBase invaderPrefab;
         [SerializeField] EnemyBase tankPrefab;
         [SerializeField] EnemyBase bossPrefab;
         [SerializeField] EnemyBase flyingSaucerPrefab;
+        [SerializeField] EnemyBase armoredSaucerPrefab;
 
         [Header("References")]
         [SerializeField] PortalManager portalManager;
@@ -64,9 +66,11 @@ namespace AlienDefenseMR
 
         IEnumerator RunWaveCoroutine(int waveNumber, Action<int> onWaveCleared)
         {
-            int runnerCount = 3 + waveNumber * 2;
+            int runnerCount = 2 + waveNumber;
+            int invaderCount = 2 + waveNumber;
             int tankCount = waveNumber >= 2 ? 1 + (waveNumber / 2) : 0;
             int saucerCount = 1 + (waveNumber + 1) / 2;
+            int armoredSaucerCount = waveNumber >= 3 ? (waveNumber - 1) / 2 : 0;
             bool includeBoss = (waveNumber == 5 || waveNumber == 10);
 
             float interval = Mathf.Max(minSpawnInterval, baseSpawnInterval - (waveNumber - 1) * 0.11f);
@@ -75,17 +79,17 @@ namespace AlienDefenseMR
 
             List<EnemyKind> queue = new();
             for (int i = 0; i < runnerCount; i++) queue.Add(EnemyKind.GroundRunner);
+            for (int i = 0; i < invaderCount; i++) queue.Add(EnemyKind.GroundInvader);
             for (int i = 0; i < tankCount; i++) queue.Add(EnemyKind.GroundTank);
             for (int i = 0; i < saucerCount; i++) queue.Add(EnemyKind.FlyingSaucer);
+            for (int i = 0; i < armoredSaucerCount; i++) queue.Add(EnemyKind.ArmoredSaucer);
 
-            // Shuffle regular enemies
             for (int i = queue.Count - 1; i > 0; i--)
             {
                 int j = UnityEngine.Random.Range(0, i + 1);
                 (queue[i], queue[j]) = (queue[j], queue[i]);
             }
 
-            // Boss arrives near the end of Wave 5 & Wave 10
             if (includeBoss)
                 queue.Add(EnemyKind.GroundBoss);
 
@@ -124,11 +128,14 @@ namespace AlienDefenseMR
             AlienPortal portal = null;
             EnemyBase prefab = null;
 
-            if (kind == EnemyKind.FlyingSaucer)
+            if (kind == EnemyKind.FlyingSaucer || kind == EnemyKind.ArmoredSaucer)
             {
                 if (portalManager.WallPortals.Count > 0)
                     portal = portalManager.WallPortals[UnityEngine.Random.Range(0, portalManager.WallPortals.Count)];
-                prefab = flyingSaucerPrefab;
+
+                prefab = kind == EnemyKind.ArmoredSaucer && armoredSaucerPrefab != null
+                    ? armoredSaucerPrefab
+                    : flyingSaucerPrefab;
             }
             else
             {
@@ -137,6 +144,7 @@ namespace AlienDefenseMR
 
                 prefab = kind switch
                 {
+                    EnemyKind.GroundInvader => invaderPrefab != null ? invaderPrefab : runnerPrefab,
                     EnemyKind.GroundTank => tankPrefab != null ? tankPrefab : runnerPrefab,
                     EnemyKind.GroundBoss => bossPrefab != null ? bossPrefab : (tankPrefab != null ? tankPrefab : runnerPrefab),
                     _ => runnerPrefab
@@ -145,6 +153,7 @@ namespace AlienDefenseMR
 
             if (portal == null || prefab == null) return;
 
+            portal.PlaySpawnPulse();
             var enemy = Instantiate(prefab, portal.SpawnPosition, portal.SpawnRotation);
             enemy.Initialize(GameManager.Instance.ActiveCore, healthMult, speedMult);
             enemy.OnEnemyRemoved += HandleEnemyRemoved;

@@ -210,22 +210,26 @@ namespace AlienDefenseMR.Editor
             GameObject cryoPrefab = BuildCryoPrefab(matDarkMetal, matCryo, matGhostValid, ref attachedModels);
             GameObject rocketPrefab = BuildRocketPrefab(matDarkMetal, matRocket, rocketProjPrefab, ref attachedModels);
             GameObject marinePrefab = BuildSpaceMarinePrefab(matMarine, projPrefab, ref attachedModels);
+            GameObject engineerPrefab = BuildSpaceEngineerPrefab(matHpGreen, ref attachedModels);
+            GameObject sniperPrefab = BuildSniperPrefab(matCore, ref attachedModels);
 
-            GameObject runnerPrefab = BuildGroundAlienPrefab("AlienRunner", EnemyKind.GroundRunner, 1.0f, 30f, 0.18f, 6f, 12, 20, 1.0f, matRunner, matAlienEye, matHpGreen);
-            GameObject tankPrefab = BuildGroundAlienPrefab("AlienTank", EnemyKind.GroundTank, 1.45f, 95f, 0.09f, 14f, 25, 45, 2.2f, matTank, matAlienEye, matHpGreen);
-            GameObject bossPrefab = BuildGroundAlienPrefab("AlienBoss", EnemyKind.GroundBoss, 2.1f, 320f, 0.08f, 22f, 100, 250, 3.5f, matBoss, matAlienEye, matHpGreen);
-            GameObject saucerPrefab = BuildFlyingSaucerPrefab(matSaucer, matSaucerDome, matHpGreen);
+            GameObject runnerPrefab = BuildGroundAlienPrefab("AlienRunner", "AlienInsectoidModel.glb", EnemyKind.GroundRunner, 0.068f, 28f, 0.19f, 6f, 12, 20, 1.0f, matRunner, matAlienEye, matHpGreen, ref attachedModels);
+            GameObject invaderPrefab = BuildGroundAlienPrefab("AlienInvader", "AlienInvaderModel.glb", EnemyKind.GroundInvader, 0.095f, 45f, 0.14f, 9f, 16, 30, 1.2f, matRunner, matAlienEye, matHpGreen, ref attachedModels);
+            GameObject tankPrefab = BuildGroundAlienPrefab("AlienTank", "AlienBruteModel.glb", EnemyKind.GroundTank, 0.135f, 110f, 0.09f, 15f, 28, 55, 2.2f, matTank, matAlienEye, matHpGreen, ref attachedModels);
+            GameObject bossPrefab = BuildGroundAlienPrefab("AlienBoss", "AlienBruteModel.glb", EnemyKind.GroundBoss, 0.195f, 340f, 0.08f, 24f, 100, 250, 3.5f, matBoss, matAlienEye, matHpGreen, ref attachedModels);
+            GameObject saucerPrefab = BuildFlyingSaucerPrefab("FlyingSaucer", "FlyingSaucerModel.glb", EnemyKind.FlyingSaucer, 0.095f, 40f, 0.16f, 10f, 20, 35, matSaucer, matSaucerDome, matHpGreen, ref attachedModels);
+            GameObject armoredSaucerPrefab = BuildFlyingSaucerPrefab("ArmoredSaucer", "ArmoredSaucerModel.glb", EnemyKind.ArmoredSaucer, 0.115f, 85f, 0.13f, 16f, 35, 65, matBoss, matSaucerDome, matHpGreen, ref attachedModels);
 
-            GameObject surfacePortalPrefab = BuildPortalPrefab("SurfacePortal", PortalKind.Surface, matSurfacePortal, matDarkMetal);
-            GameObject wallPortalPrefab = BuildPortalPrefab("WallPortal", PortalKind.Wall, matWallPortal, matDarkMetal);
+            GameObject surfacePortalPrefab = BuildPortalPrefab("SurfacePortal", "SurfacePortalModel.glb", PortalKind.Surface, matSurfacePortal, matDarkMetal, ref attachedModels);
+            GameObject wallPortalPrefab = BuildPortalPrefab("WallPortal", "WallPortalModel.glb", PortalKind.Wall, matWallPortal, matDarkMetal, ref attachedModels);
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
             // 3. Build Scene
             BuildScene(
-                corePrefab, wallPrefab, cannonPrefab, laserPrefab, cryoPrefab, rocketPrefab, marinePrefab,
-                runnerPrefab, tankPrefab, bossPrefab, saucerPrefab,
+                corePrefab, wallPrefab, cannonPrefab, laserPrefab, cryoPrefab, rocketPrefab, marinePrefab, engineerPrefab, sniperPrefab,
+                runnerPrefab, invaderPrefab, tankPrefab, bossPrefab, saucerPrefab, armoredSaucerPrefab,
                 surfacePortalPrefab, wallPortalPrefab,
                 matGhostValid, matGhostInvalid, matTable);
 
@@ -632,6 +636,10 @@ namespace AlienDefenseMR.Editor
                 CreatePrimitiveChild(body.transform, "MarineBody", PrimitiveType.Capsule,
                     new Vector3(0, 0.05f, 0), new Vector3(0.045f, 0.05f, 0.045f), matMarine, false);
             }
+            else
+            {
+                root.AddComponent<AutoPlayGLBAnimation>();
+            }
 
             var firePoint = new GameObject("FirePoint");
             firePoint.transform.SetParent(body.transform, false);
@@ -652,30 +660,126 @@ namespace AlienDefenseMR.Editor
             return SaveAndDestroy(root, "SpaceMarine");
         }
 
+        static GameObject BuildSpaceEngineerPrefab(Material matBeam, ref int attached)
+        {
+            var root = new GameObject("SpaceEngineer");
+            var body = new GameObject("Visuals");
+            body.transform.SetParent(root.transform, false);
+
+            GameObject model = TryAttachNormalizedModel(body.transform, "SpaceEngineerModel.glb", 0.105f, ref attached);
+            if (model == null)
+            {
+                CreatePrimitiveChild(body.transform, "EngBody", PrimitiveType.Capsule,
+                    new Vector3(0, 0.05f, 0), new Vector3(0.045f, 0.05f, 0.045f), matBeam, false);
+            }
+            else
+            {
+                root.AddComponent<AutoPlayGLBAnimation>();
+            }
+
+            var emitter = new GameObject("RepairEmitter");
+            emitter.transform.SetParent(body.transform, false);
+            emitter.transform.localPosition = new Vector3(0.02f, 0.06f, 0.035f);
+
+            var lr = root.AddComponent<LineRenderer>();
+            lr.sharedMaterial = matBeam;
+            lr.startWidth = 0.008f;
+            lr.endWidth = 0.006f;
+            lr.useWorldSpace = true;
+            lr.enabled = false;
+
+            var col = root.AddComponent<CapsuleCollider>();
+            col.center = new Vector3(0, 0.052f, 0);
+            col.radius = 0.035f;
+            col.height = 0.105f;
+
+            var eng = root.AddComponent<BaseEngineerDefender>();
+            var so = new SerializedObject(eng);
+            so.FindProperty("visualsRoot").objectReferenceValue = body.transform;
+            so.FindProperty("emitterPoint").objectReferenceValue = emitter.transform;
+            so.FindProperty("repairBeam").objectReferenceValue = lr;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            return SaveAndDestroy(root, "SpaceEngineer");
+        }
+
+        static GameObject BuildSniperPrefab(Material matTracer, ref int attached)
+        {
+            var root = new GameObject("SniperTrooper");
+            var body = new GameObject("Visuals");
+            body.transform.SetParent(root.transform, false);
+
+            GameObject model = TryAttachNormalizedModel(body.transform, "SniperTrooperModel.glb", 0.108f, ref attached);
+            if (model == null)
+            {
+                CreatePrimitiveChild(body.transform, "SniperBody", PrimitiveType.Capsule,
+                    new Vector3(0, 0.05f, 0), new Vector3(0.042f, 0.052f, 0.042f), matTracer, false);
+            }
+            else
+            {
+                root.AddComponent<AutoPlayGLBAnimation>();
+            }
+
+            var firePoint = new GameObject("FirePoint");
+            firePoint.transform.SetParent(body.transform, false);
+            firePoint.transform.localPosition = new Vector3(0.015f, 0.07f, 0.055f);
+
+            var lr = root.AddComponent<LineRenderer>();
+            lr.sharedMaterial = matTracer;
+            lr.startWidth = 0.006f;
+            lr.endWidth = 0.003f;
+            lr.useWorldSpace = true;
+            lr.enabled = false;
+
+            var col = root.AddComponent<CapsuleCollider>();
+            col.center = new Vector3(0, 0.054f, 0);
+            col.radius = 0.035f;
+            col.height = 0.108f;
+
+            var sniper = root.AddComponent<SniperDefender>();
+            var so = new SerializedObject(sniper);
+            so.FindProperty("turretHead").objectReferenceValue = body.transform;
+            so.FindProperty("firePoint").objectReferenceValue = firePoint.transform;
+            so.FindProperty("tracerLine").objectReferenceValue = lr;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            return SaveAndDestroy(root, "SniperTrooper");
+        }
+
         static GameObject BuildGroundAlienPrefab(
-            string prefabName, EnemyKind kind, float scale, float hp, float speed, float dmg,
+            string prefabName, string modelFileName, EnemyKind kind, float targetHeight, float hp, float speed, float dmg,
             int energyReward, int scoreReward, float kbResist,
-            Material matBody, Material matEye, Material matHp)
+            Material matBody, Material matEye, Material matHp, ref int attached)
         {
             var root = new GameObject(prefabName);
             var visuals = new GameObject("Visuals");
             visuals.transform.SetParent(root.transform, false);
-            visuals.transform.localScale = Vector3.one * scale;
 
-            var body = CreatePrimitiveChild(visuals.transform, "Body", PrimitiveType.Capsule,
-                new Vector3(0, 0.035f, 0), new Vector3(0.038f, 0.035f, 0.038f), matBody, false);
+            Renderer mainRenderer = null;
+            GameObject model = TryAttachNormalizedModel(visuals.transform, modelFileName, targetHeight, ref attached);
+            if (model != null)
+            {
+                mainRenderer = model.GetComponentInChildren<Renderer>();
+                root.AddComponent<AutoPlayGLBAnimation>();
+            }
+            else
+            {
+                float scale = targetHeight / 0.075f;
+                var body = CreatePrimitiveChild(visuals.transform, "Body", PrimitiveType.Capsule,
+                    new Vector3(0, 0.035f * scale, 0), new Vector3(0.038f, 0.035f, 0.038f) * scale, matBody, false);
+                CreatePrimitiveChild(visuals.transform, "EyeLeft", PrimitiveType.Sphere,
+                    new Vector3(-0.009f, 0.052f, 0.017f) * scale, Vector3.one * 0.01f * scale, matEye, false);
+                CreatePrimitiveChild(visuals.transform, "EyeRight", PrimitiveType.Sphere,
+                    new Vector3(0.009f, 0.052f, 0.017f) * scale, Vector3.one * 0.01f * scale, matEye, false);
+                mainRenderer = body.GetComponent<Renderer>();
+            }
 
-            CreatePrimitiveChild(visuals.transform, "EyeLeft", PrimitiveType.Sphere,
-                new Vector3(-0.009f, 0.052f, 0.017f), Vector3.one * 0.01f, matEye, false);
-            CreatePrimitiveChild(visuals.transform, "EyeRight", PrimitiveType.Sphere,
-                new Vector3(0.009f, 0.052f, 0.017f), Vector3.one * 0.01f, matEye, false);
-
-            var hpFill = CreateHealthBar(root.transform, 0.095f * scale, 0.06f * scale, matHp);
+            var hpFill = CreateHealthBar(root.transform, targetHeight + 0.025f, Mathf.Clamp(targetHeight * 0.7f, 0.055f, 0.14f), matHp);
 
             var col = root.AddComponent<CapsuleCollider>();
-            col.center = new Vector3(0, 0.035f * scale, 0);
-            col.radius = 0.028f * scale;
-            col.height = 0.075f * scale;
+            col.center = new Vector3(0, targetHeight * 0.5f, 0);
+            col.radius = Mathf.Clamp(targetHeight * 0.38f, 0.028f, 0.075f);
+            col.height = targetHeight;
 
             var alien = root.AddComponent<GroundAlien>();
             var so = new SerializedObject(alien);
@@ -686,7 +790,7 @@ namespace AlienDefenseMR.Editor
             so.FindProperty("energyReward").intValue = energyReward;
             so.FindProperty("scoreReward").intValue = scoreReward;
             so.FindProperty("knockbackResistance").floatValue = kbResist;
-            so.FindProperty("bodyRenderer").objectReferenceValue = body.GetComponent<Renderer>();
+            so.FindProperty("bodyRenderer").objectReferenceValue = mainRenderer;
             so.FindProperty("healthBarFill").objectReferenceValue = hpFill;
             so.FindProperty("visualsRoot").objectReferenceValue = visuals.transform;
             so.ApplyModifiedPropertiesWithoutUndo();
@@ -694,21 +798,36 @@ namespace AlienDefenseMR.Editor
             return SaveAndDestroy(root, prefabName);
         }
 
-        static GameObject BuildFlyingSaucerPrefab(Material matHull, Material matDome, Material matHp)
+        static GameObject BuildFlyingSaucerPrefab(
+            string prefabName, string modelFileName, EnemyKind kind, float targetHeight,
+            float hp, float speed, float dmg, int energyReward, int scoreReward,
+            Material matHull, Material matDome, Material matHp, ref int attached)
         {
-            var root = new GameObject("FlyingSaucer");
+            var root = new GameObject(prefabName);
             var disk = new GameObject("SaucerDisk");
             disk.transform.SetParent(root.transform, false);
 
-            var hull = CreatePrimitiveChild(disk.transform, "Hull", PrimitiveType.Cylinder,
-                Vector3.zero, new Vector3(0.14f, 0.016f, 0.14f), matHull, false);
-            CreatePrimitiveChild(disk.transform, "Dome", PrimitiveType.Sphere,
-                new Vector3(0, 0.018f, 0), new Vector3(0.072f, 0.045f, 0.072f), matDome, false);
+            Renderer mainRenderer = null;
+            GameObject model = TryAttachNormalizedModel(disk.transform, modelFileName, targetHeight, ref attached);
+            if (model != null)
+            {
+                // Center vertically around origin so saucer spins cleanly in mid-air
+                model.transform.localPosition -= new Vector3(0f, targetHeight * 0.5f, 0f);
+                mainRenderer = model.GetComponentInChildren<Renderer>();
+            }
+            else
+            {
+                var hull = CreatePrimitiveChild(disk.transform, "Hull", PrimitiveType.Cylinder,
+                    Vector3.zero, new Vector3(0.14f, 0.016f, 0.14f), matHull, false);
+                CreatePrimitiveChild(disk.transform, "Dome", PrimitiveType.Sphere,
+                    new Vector3(0, 0.018f, 0), new Vector3(0.072f, 0.045f, 0.072f), matDome, false);
+                mainRenderer = hull.GetComponent<Renderer>();
+            }
 
-            var hpFill = CreateHealthBar(root.transform, 0.075f, 0.09f, matHp);
+            var hpFill = CreateHealthBar(root.transform, targetHeight * 0.65f + 0.025f, 0.095f, matHp);
 
             var col = root.AddComponent<SphereCollider>();
-            col.radius = 0.095f;
+            col.radius = Mathf.Max(0.095f, targetHeight * 0.95f);
 
             var rb = root.AddComponent<Rigidbody>();
             rb.useGravity = false;
@@ -716,54 +835,75 @@ namespace AlienDefenseMR.Editor
 
             var saucer = root.AddComponent<FlyingSaucer>();
             var so = new SerializedObject(saucer);
-            so.FindProperty("enemyKind").enumValueIndex = (int)EnemyKind.FlyingSaucer;
-            so.FindProperty("maxHealth").floatValue = 40f;
-            so.FindProperty("moveSpeed").floatValue = 0.16f;
-            so.FindProperty("attackDamage").floatValue = 10f;
-            so.FindProperty("energyReward").intValue = 20;
-            so.FindProperty("scoreReward").intValue = 35;
-            so.FindProperty("bodyRenderer").objectReferenceValue = hull.GetComponent<Renderer>();
+            so.FindProperty("enemyKind").enumValueIndex = (int)kind;
+            so.FindProperty("maxHealth").floatValue = hp;
+            so.FindProperty("moveSpeed").floatValue = speed;
+            so.FindProperty("attackDamage").floatValue = dmg;
+            so.FindProperty("energyReward").intValue = energyReward;
+            so.FindProperty("scoreReward").intValue = scoreReward;
+            so.FindProperty("bodyRenderer").objectReferenceValue = mainRenderer;
             so.FindProperty("healthBarFill").objectReferenceValue = hpFill;
             so.FindProperty("saucerDisk").objectReferenceValue = disk.transform;
             so.ApplyModifiedPropertiesWithoutUndo();
 
-            return SaveAndDestroy(root, "FlyingSaucer");
+            return SaveAndDestroy(root, prefabName);
         }
 
-        static GameObject BuildPortalPrefab(string name, PortalKind kind, Material matGlow, Material matRim)
+        static GameObject BuildPortalPrefab(string name, string modelFileName, PortalKind kind, Material matGlow, Material matRim, ref int attached)
         {
             var root = new GameObject(name);
             var ring = new GameObject("PortalVisual");
             ring.transform.SetParent(root.transform, false);
 
+            Transform vortexTransform = null;
+
             if (kind == PortalKind.Surface)
             {
-                CreatePrimitiveChild(ring.transform, "Rim", PrimitiveType.Cylinder,
-                    Vector3.zero, new Vector3(0.16f, 0.008f, 0.16f), matRim, false);
-                CreatePrimitiveChild(ring.transform, "Vortex", PrimitiveType.Cylinder,
-                    new Vector3(0, 0.005f, 0), new Vector3(0.125f, 0.006f, 0.125f), matGlow, false);
+                GameObject model = TryAttachNormalizedModel(ring.transform, modelFileName, 0.045f, ref attached);
+                if (model == null)
+                {
+                    CreatePrimitiveChild(ring.transform, "Rim", PrimitiveType.Cylinder,
+                        Vector3.zero, new Vector3(0.18f, 0.008f, 0.18f), matRim, false);
+                }
+
+                // Animated glowing swirling vortex core inside the warp pad
+                var vortex = CreatePrimitiveChild(ring.transform, "VortexCore", PrimitiveType.Cylinder,
+                    new Vector3(0, 0.016f, 0), new Vector3(0.12f, 0.004f, 0.12f), matGlow, false);
+                vortexTransform = vortex.transform;
             }
             else
             {
-                var rim = CreatePrimitiveChild(ring.transform, "Rim", PrimitiveType.Cylinder,
-                    Vector3.zero, new Vector3(0.32f, 0.015f, 0.32f), matRim, false);
-                rim.transform.localRotation = Quaternion.Euler(90f, 0, 0);
+                GameObject model = TryAttachNormalizedModel(ring.transform, modelFileName, 0.38f, ref attached);
+                if (model != null)
+                {
+                    // Center stargate vertically so it mounts flush on the wall center
+                    model.transform.localPosition -= new Vector3(0f, 0.19f, 0f);
+                }
+                else
+                {
+                    var rim = CreatePrimitiveChild(ring.transform, "Rim", PrimitiveType.Cylinder,
+                        Vector3.zero, new Vector3(0.34f, 0.015f, 0.34f), matRim, false);
+                    rim.transform.localRotation = Quaternion.Euler(90f, 0, 0);
+                }
 
-                var vortex = CreatePrimitiveChild(ring.transform, "Vortex", PrimitiveType.Cylinder,
-                    new Vector3(0, 0, 0.012f), new Vector3(0.26f, 0.012f, 0.26f), matGlow, false);
+                // Animated glowing energy vortex inside the Stargate ring
+                var vortex = CreatePrimitiveChild(ring.transform, "VortexCore", PrimitiveType.Cylinder,
+                    new Vector3(0, 0, 0.01f), new Vector3(0.25f, 0.006f, 0.25f), matGlow, false);
                 vortex.transform.localRotation = Quaternion.Euler(90f, 0, 0);
+                vortexTransform = vortex.transform;
             }
 
             var spawnPoint = new GameObject("SpawnPoint");
             spawnPoint.transform.SetParent(root.transform, false);
             spawnPoint.transform.localPosition = kind == PortalKind.Surface
-                ? new Vector3(0, 0.02f, 0)
+                ? new Vector3(0, 0.025f, 0)
                 : new Vector3(0, 0, 0.08f);
 
             var portal = root.AddComponent<AlienPortal>();
             var so = new SerializedObject(portal);
             so.FindProperty("portalKind").enumValueIndex = (int)kind;
             so.FindProperty("ringVisual").objectReferenceValue = ring.transform;
+            so.FindProperty("vortexVisual").objectReferenceValue = vortexTransform;
             so.FindProperty("spawnPoint").objectReferenceValue = spawnPoint.transform;
             so.ApplyModifiedPropertiesWithoutUndo();
 
@@ -804,8 +944,9 @@ namespace AlienDefenseMR.Editor
 
         static void BuildScene(
             GameObject corePrefab, GameObject wallPrefab, GameObject cannonPrefab, GameObject laserPrefab,
-            GameObject cryoPrefab, GameObject rocketPrefab, GameObject marinePrefab,
-            GameObject runnerPrefab, GameObject tankPrefab, GameObject bossPrefab, GameObject saucerPrefab,
+            GameObject cryoPrefab, GameObject rocketPrefab, GameObject marinePrefab, GameObject engineerPrefab, GameObject sniperPrefab,
+            GameObject runnerPrefab, GameObject invaderPrefab, GameObject tankPrefab, GameObject bossPrefab,
+            GameObject saucerPrefab, GameObject armoredSaucerPrefab,
             GameObject surfacePortalPrefab, GameObject wallPortalPrefab,
             Material matGhostValid, Material matGhostInvalid, Material matTable)
         {
@@ -858,9 +999,11 @@ namespace AlienDefenseMR.Editor
 
             var soWm = new SerializedObject(wm);
             soWm.FindProperty("runnerPrefab").objectReferenceValue = runnerPrefab.GetComponent<EnemyBase>();
+            soWm.FindProperty("invaderPrefab").objectReferenceValue = invaderPrefab.GetComponent<EnemyBase>();
             soWm.FindProperty("tankPrefab").objectReferenceValue = tankPrefab.GetComponent<EnemyBase>();
             soWm.FindProperty("bossPrefab").objectReferenceValue = bossPrefab.GetComponent<EnemyBase>();
             soWm.FindProperty("flyingSaucerPrefab").objectReferenceValue = saucerPrefab.GetComponent<EnemyBase>();
+            soWm.FindProperty("armoredSaucerPrefab").objectReferenceValue = armoredSaucerPrefab.GetComponent<EnemyBase>();
             soWm.FindProperty("portalManager").objectReferenceValue = pm;
             soWm.ApplyModifiedPropertiesWithoutUndo();
 
@@ -870,13 +1013,15 @@ namespace AlienDefenseMR.Editor
             soPlace.FindProperty("ghostInvalidMaterial").objectReferenceValue = matGhostInvalid;
 
             var configsProp = soPlace.FindProperty("defenseConfigs");
-            configsProp.arraySize = 6;
+            configsProp.arraySize = 8;
             SetDefenseConfig(configsProp.GetArrayElementAtIndex(0), PlacementItemType.DefenseWall, "Стена", 20, wallPrefab);
             SetDefenseConfig(configsProp.GetArrayElementAtIndex(1), PlacementItemType.SpaceMarine, "Солдат", 40, marinePrefab);
             SetDefenseConfig(configsProp.GetArrayElementAtIndex(2), PlacementItemType.CannonTurret, "Пушка", 50, cannonPrefab);
-            SetDefenseConfig(configsProp.GetArrayElementAtIndex(3), PlacementItemType.CryoTower, "Крио-башня", 65, cryoPrefab);
-            SetDefenseConfig(configsProp.GetArrayElementAtIndex(4), PlacementItemType.LaserTower, "Лазер", 80, laserPrefab);
-            SetDefenseConfig(configsProp.GetArrayElementAtIndex(5), PlacementItemType.RocketLauncher, "Ракетница", 95, rocketPrefab);
+            SetDefenseConfig(configsProp.GetArrayElementAtIndex(3), PlacementItemType.SpaceEngineer, "Инженер", 55, engineerPrefab);
+            SetDefenseConfig(configsProp.GetArrayElementAtIndex(4), PlacementItemType.CryoTower, "Крио-башня", 65, cryoPrefab);
+            SetDefenseConfig(configsProp.GetArrayElementAtIndex(5), PlacementItemType.SniperTrooper, "Снайпер", 75, sniperPrefab);
+            SetDefenseConfig(configsProp.GetArrayElementAtIndex(6), PlacementItemType.LaserTower, "Лазер", 80, laserPrefab);
+            SetDefenseConfig(configsProp.GetArrayElementAtIndex(7), PlacementItemType.RocketLauncher, "Ракетница", 95, rocketPrefab);
             soPlace.ApplyModifiedPropertiesWithoutUndo();
 
             var soGm = new SerializedObject(gm);
@@ -1103,29 +1248,30 @@ namespace AlienDefenseMR.Editor
 
         static void BuildDefenseMenuCanvas(SurfacePlacementController placement)
         {
-            var canvasGo = CreateWorldCanvas("DefenseMenuCanvas", new Vector3(0f, 1.25f, 0.6f), new Vector2(760f, 520f));
-            // Translucent sci-fi hologram style panel
-            var panel = CreatePanel(canvasGo.transform, "MenuPanel", new Color(0.03f, 0.14f, 0.24f, 0.72f), 18, 10f);
+            var canvasGo = CreateWorldCanvas("DefenseMenuCanvas", new Vector3(0f, 1.25f, 0.6f), new Vector2(880f, 540f));
+            var panel = CreatePanel(canvasGo.transform, "MenuPanel", new Color(0.03f, 0.14f, 0.24f, 0.78f), 18, 10f);
 
             CreateLabel(panel.transform, "Title", "ГОЛОГРАММА ПОСТРОЕК", 24, FontStyles.Bold, new Color(0.32f, 0.95f, 1f), 32f);
             TMP_Text statsText = CreateLabel(panel.transform, "StatsText", "Волна: 0/10 | Ресурсы: 150 | Ядро: 0", 18, FontStyles.Normal, Color.white, 26f);
             TMP_Text statusText = CreateLabel(panel.transform, "StatusText", "Выберите Ядро, затем постройки и нажмите «ГОТОВО»", 16, FontStyles.Italic, new Color(1f, 0.9f, 0.45f), 24f);
 
-            var row1 = CreateHorizontalRow(panel.transform, "DefenseRow1", 128f);
-            Button btnCore = CreateIconCardButton(row1.transform, "BtnCore", "Ядро\n[База]", "Icon_CoreFlag.png", new Color(0.08f, 0.42f, 0.62f, 0.85f));
-            Button btnWall = CreateIconCardButton(row1.transform, "BtnWall", "Стена\n20 рес.", null, new Color(0.14f, 0.42f, 0.65f, 0.85f));
-            Button btnMarine = CreateIconCardButton(row1.transform, "BtnMarine", "Солдат\n40 рес.", "Icon_SpaceMarine.png", new Color(0.16f, 0.38f, 0.72f, 0.85f));
-            Button btnCannon = CreateIconCardButton(row1.transform, "BtnCannon", "Пушка\n50 рес.", "Icon_CannonTurret.png", new Color(0.62f, 0.34f, 0.08f, 0.85f));
+            var row1 = CreateHorizontalRow(panel.transform, "DefenseRow1", 132f);
+            Button btnCore = CreateIconCardButton(row1.transform, "BtnCore", "Ядро\n[База]", "Icon_CoreFlag.png", new Color(0.08f, 0.42f, 0.62f, 0.88f));
+            Button btnWall = CreateIconCardButton(row1.transform, "BtnWall", "Стена\n20 рес.", null, new Color(0.14f, 0.42f, 0.65f, 0.88f));
+            Button btnMarine = CreateIconCardButton(row1.transform, "BtnMarine", "Солдат\n40 рес.", "Icon_SpaceMarine.png", new Color(0.16f, 0.38f, 0.72f, 0.88f));
+            Button btnCannon = CreateIconCardButton(row1.transform, "BtnCannon", "Пушка\n50 рес.", "Icon_CannonTurret.png", new Color(0.62f, 0.34f, 0.08f, 0.88f));
+            Button btnEngineer = CreateIconCardButton(row1.transform, "BtnEngineer", "Инженер\n55 рес.", "Icon_SpaceEngineer.png", new Color(0.12f, 0.55f, 0.35f, 0.88f));
 
-            var row2 = CreateHorizontalRow(panel.transform, "DefenseRow2", 128f);
-            Button btnCryo = CreateIconCardButton(row2.transform, "BtnCryo", "Крио\n65 рес.", "Icon_CryoTower.png", new Color(0.1f, 0.48f, 0.72f, 0.85f));
-            Button btnLaser = CreateIconCardButton(row2.transform, "BtnLaser", "Лазер\n80 рес.", "Icon_LaserTower.png", new Color(0.65f, 0.12f, 0.28f, 0.85f));
-            Button btnRocket = CreateIconCardButton(row2.transform, "BtnRocket", "Ракетница\n95 рес.", "Icon_RocketLauncher.png", new Color(0.35f, 0.46f, 0.16f, 0.85f));
-            Button btnCombat = CreateIconCardButton(row2.transform, "BtnCombat", "Скрыть\nменю", null, new Color(0.18f, 0.24f, 0.34f, 0.85f));
+            var row2 = CreateHorizontalRow(panel.transform, "DefenseRow2", 132f);
+            Button btnCryo = CreateIconCardButton(row2.transform, "BtnCryo", "Крио\n65 рес.", "Icon_CryoTower.png", new Color(0.1f, 0.48f, 0.72f, 0.88f));
+            Button btnSniper = CreateIconCardButton(row2.transform, "BtnSniper", "Снайпер\n75 рес.", "Icon_SniperTrooper.png", new Color(0.22f, 0.32f, 0.52f, 0.88f));
+            Button btnLaser = CreateIconCardButton(row2.transform, "BtnLaser", "Лазер\n80 рес.", "Icon_LaserTower.png", new Color(0.65f, 0.12f, 0.28f, 0.88f));
+            Button btnRocket = CreateIconCardButton(row2.transform, "BtnRocket", "Ракетница\n95 рес.", "Icon_RocketLauncher.png", new Color(0.35f, 0.46f, 0.16f, 0.88f));
+            Button btnCombat = CreateIconCardButton(row2.transform, "BtnCombat", "Скрыть\nменю", null, new Color(0.18f, 0.24f, 0.34f, 0.88f));
 
             var row3 = CreateHorizontalRow(panel.transform, "ActionRow", 66f);
-            Button btnStart = CreateButton(row3.transform, "BtnReady", "ГОТОВО (ЗАПУСТИТЬ ИГРУ)", new Color(0.12f, 0.72f, 0.28f));
-            Button btnRestart = CreateButton(row3.transform, "BtnRestart", "Сбросить", new Color(0.55f, 0.18f, 0.2f));
+            Button btnStart = CreateButton(row3.transform, "BtnReady", "ГОТОВО (ЗАПУСТИТЬ ИГРУ)", new Color(0.10f, 0.72f, 0.32f, 0.95f));
+            Button btnRestart = CreateButton(row3.transform, "BtnRestart", "Сбросить", new Color(0.62f, 0.18f, 0.22f, 0.92f));
 
             var menuUI = canvasGo.AddComponent<DefenseMenuUI>();
             var soMenu = new SerializedObject(menuUI);
@@ -1136,7 +1282,9 @@ namespace AlienDefenseMR.Editor
             soMenu.FindProperty("wallButton").objectReferenceValue = btnWall;
             soMenu.FindProperty("marineButton").objectReferenceValue = btnMarine;
             soMenu.FindProperty("cannonButton").objectReferenceValue = btnCannon;
+            soMenu.FindProperty("engineerButton").objectReferenceValue = btnEngineer;
             soMenu.FindProperty("cryoButton").objectReferenceValue = btnCryo;
+            soMenu.FindProperty("sniperButton").objectReferenceValue = btnSniper;
             soMenu.FindProperty("laserButton").objectReferenceValue = btnLaser;
             soMenu.FindProperty("rocketButton").objectReferenceValue = btnRocket;
             soMenu.FindProperty("combatModeButton").objectReferenceValue = btnCombat;

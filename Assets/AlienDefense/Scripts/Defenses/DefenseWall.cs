@@ -12,8 +12,16 @@ namespace AlienDefenseMR
         [SerializeField] Renderer wallRenderer;
         [SerializeField] Transform healthBarFill;
 
+        public float MaxHealth => maxHealth;
         public float CurrentHealth { get; private set; }
         public bool IsDestroyed => CurrentHealth <= 0f;
+
+        public void Heal(float amount)
+        {
+            if (IsDestroyed) return;
+            CurrentHealth = Mathf.Min(maxHealth, CurrentHealth + amount);
+            UpdateBar();
+        }
 
         Color baseColor = new Color(0.2f, 0.65f, 0.95f);
         float flashTimer;

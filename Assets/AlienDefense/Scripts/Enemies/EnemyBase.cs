@@ -24,7 +24,7 @@ namespace AlienDefenseMR
         [SerializeField] protected Transform healthBarFill;
 
         public EnemyKind Kind => enemyKind;
-        public bool IsGroundEnemy => enemyKind != EnemyKind.FlyingSaucer;
+        public bool IsGroundEnemy => enemyKind != EnemyKind.FlyingSaucer && enemyKind != EnemyKind.ArmoredSaucer;
         public bool IsDead { get; protected set; }
         public float CurrentHealth { get; protected set; }
 

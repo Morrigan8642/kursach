@@ -22,15 +22,19 @@ namespace AlienDefenseMR
         LaserTower,
         CryoTower,
         RocketLauncher,
-        SpaceMarine
+        SpaceMarine,
+        SpaceEngineer,
+        SniperTrooper
     }
 
     public enum EnemyKind
     {
         GroundRunner,
+        GroundInvader,
         GroundTank,
         GroundBoss,
-        FlyingSaucer
+        FlyingSaucer,
+        ArmoredSaucer
     }
 
     public enum PortalKind

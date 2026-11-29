@@ -56,6 +56,14 @@ namespace AlienDefenseMR
             }
         }
 
+        public void Heal(float amount)
+        {
+            if (IsDestroyed) return;
+            CurrentHealth = Mathf.Min(maxHealth, CurrentHealth + amount);
+            UpdateHealthBar();
+            OnHealthChanged?.Invoke(CurrentHealth, maxHealth);
+        }
+
         public void TakeDamage(float amount)
         {
             if (IsDestroyed) return;
