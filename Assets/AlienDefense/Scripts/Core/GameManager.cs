@@ -16,6 +16,7 @@ namespace AlienDefenseMR
         [SerializeField] int startingEnergy = 150;
         [SerializeField] int waveClearBonus = 50;
         [SerializeField] int totalWaves = 10;
+        [SerializeField] bool autoStartWaveAfterTimer = false;
         [SerializeField] float buildPhaseDuration = 25f;
         [SerializeField] float playZoneRadius = 0.55f;
 
@@ -66,7 +67,7 @@ namespace AlienDefenseMR
 
         void Update()
         {
-            if (CurrentPhase == GamePhase.Preparation && ActiveCore != null)
+            if (autoStartWaveAfterTimer && CurrentPhase == GamePhase.Preparation && ActiveCore != null)
             {
                 BuildTimerRemaining -= Time.deltaTime;
                 if (BuildTimerRemaining <= 0f)
@@ -100,9 +101,9 @@ namespace AlienDefenseMR
 
             SetPhase(GamePhase.PlaceCore);
             if (placementController != null)
-                placementController.SelectItem(PlacementItemType.CoreFlag);
+                placementController.SelectItem(PlacementItemType.None);
 
-            Notify("Установите Ядро (Флаг) на стол!");
+            Notify("Нажмите кнопку на контроллере, чтобы открыть голограмму построек!");
         }
 
         // Kept for compatibility with UI buttons

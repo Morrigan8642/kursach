@@ -1,7 +1,12 @@
 using System.Collections;
+using System.Collections.Generic;
+using Unity.XR.CompositionLayers;
+using Unity.XR.CompositionLayers.Layers;
+using Unity.XR.CompositionLayers.Services;
 using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.XR;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
 #if UNITY_ANDROID
@@ -11,45 +16,63 @@ using UnityEngine.Android;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Ensures Meta Quest 3 Passthrough, transparent camera clear color, Scene permission,
-    /// ARPlaneManager (Horizontal + Vertical), and ARRaycastManager are all active on startup.
+    /// Guarantees Meta Quest 3 Passthrough, transparent camera clear color (alpha = 0),
+    /// CompositionLayer Premultiply blend, Scene permission, ARPlaneManager (Horizontal + Vertical),
+    /// and ARRaycastManager are all active and properly initialized after OpenXR starts.
     /// </summary>
     public class MRPassthroughBootstrap : MonoBehaviour
     {
         const string MetaScenePermission = "com.oculus.permission.USE_SCENE";
 
+        public static string DiagnosticSummary { get; private set; } = "MR: инициализация...";
+
+        void Awake()
+        {
+            ConfigureAllCamerasForPassthrough();
+        }
+
         IEnumerator Start()
         {
-            ConfigureCameraForPassthrough();
+            ConfigureAllCamerasForPassthrough();
 
 #if UNITY_ANDROID && !UNITY_EDITOR
             if (!Permission.HasUserAuthorizedPermission(MetaScenePermission))
             {
                 Permission.RequestUserPermission(MetaScenePermission);
-                // Give the OS dialog a moment before initializing plane manager
                 yield return new WaitForSeconds(0.5f);
             }
 #endif
 
+            // Wait briefly for OpenXR & OpenXRLayerProvider to finish starting
+            yield return new WaitForSeconds(0.35f);
+
             EnableARSubsystems();
 
-            // Re-apply camera alpha after XR initializes in case any rig script resets it
-            yield return new WaitForSeconds(0.4f);
-            ConfigureCameraForPassthrough();
+            // Force-cycle ARCameraManager OFF -> ON so MetaOpenXRCameraSubsystem.Start()
+            // is guaranteed to create the Passthrough CompositionLayer AFTER OpenXRLayerProvider is ready!
+            var arCamMgr = FindAnyObjectByType<ARCameraManager>(FindObjectsInactive.Include);
+            if (arCamMgr != null)
+            {
+                arCamMgr.enabled = false;
+                yield return null;
+                arCamMgr.enabled = true;
+            }
+
+            yield return new WaitForSeconds(0.25f);
+            ConfigureAllCamerasForPassthrough();
+            EnsureDefaultLayerPremultiply();
+            UpdateDiagnostics();
         }
 
-        void ConfigureCameraForPassthrough()
+        void ConfigureAllCamerasForPassthrough()
         {
             RenderSettings.skybox = null;
 
-            Camera cam = Camera.main;
-            if (cam == null)
-                cam = FindAnyObjectByType<Camera>();
-
-            if (cam != null)
+            foreach (var cam in FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
+                if (cam == null) continue;
                 cam.clearFlags = CameraClearFlags.SolidColor;
-                cam.backgroundColor = new Color(0f, 0f, 0f, 0f); // Alpha = 0 is mandatory for Quest 3 Passthrough!
+                cam.backgroundColor = new Color(0f, 0f, 0f, 0f);
                 cam.allowHDR = false;
 
                 var urpData = cam.GetComponent<UniversalAdditionalCameraData>();
@@ -57,12 +80,20 @@ namespace AlienDefenseMR
                 {
                     urpData.renderPostProcessing = false;
                 }
+            }
+        }
 
-                var arCamMgr = cam.GetComponent<ARCameraManager>();
-                if (arCamMgr != null) arCamMgr.enabled = true;
+        void EnsureDefaultLayerPremultiply()
+        {
+            var mgr = CompositionLayerManager.Instance;
+            if (mgr == null || mgr.CompositionLayers == null) return;
 
-                var arCamBg = cam.GetComponent<ARCameraBackground>();
-                if (arCamBg != null) arCamBg.enabled = true;
+            foreach (var layer in mgr.CompositionLayers)
+            {
+                if (layer != null && layer.LayerData is DefaultLayerData)
+                {
+                    layer.LayerData.BlendType = BlendType.Premultiply;
+                }
             }
         }
 
@@ -93,14 +124,29 @@ namespace AlienDefenseMR
             if (raycastMgr != null)
                 raycastMgr.enabled = true;
 
-            // Also notify MR Template's ARFeatureController if present so it doesn't turn them off
             var featureController = FindAnyObjectByType<UnityEngine.XR.Templates.MR.ARFeatureController>();
             if (featureController != null)
             {
-                featureController.TogglePassthrough(true);
                 featureController.TogglePlanes(true);
                 featureController.TogglePlaneVisualization(true);
             }
+        }
+
+        void UpdateDiagnostics()
+        {
+            var camSubs = new List<XRCameraSubsystem>();
+            SubsystemManager.GetSubsystems(camSubs);
+            bool camRunning = camSubs.Count > 0 && camSubs[0].running;
+
+            var planeMgr = FindAnyObjectByType<ARPlaneManager>();
+            int planeCount = planeMgr != null ? planeMgr.trackables.count : -1;
+
+            int layerCount = CompositionLayerManager.Instance != null && CompositionLayerManager.Instance.CompositionLayers != null
+                ? CompositionLayerManager.Instance.CompositionLayers.Count
+                : 0;
+
+            DiagnosticSummary = $"XR:{XRSettings.loadedDeviceName} | PT:{(camRunning ? "ON" : "OFF")} | Layers:{layerCount} | Planes:{planeCount}";
+            Debug.Log("[MRPassthroughBootstrap] " + DiagnosticSummary);
         }
     }
 }

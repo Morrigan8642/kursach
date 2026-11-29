@@ -57,7 +57,7 @@ namespace AlienDefenseMR
             {
                 if (gm.CurrentPhase == GamePhase.Preparation)
                 {
-                    phaseTimerOrEnemiesText.text = $"ДО ВОЛНЫ: {Mathf.CeilToInt(gm.BuildTimerRemaining)} с";
+                    phaseTimerOrEnemiesText.text = "ПОДГОТОВКА — НАЖМИТЕ «ГОТОВО»";
                 }
                 else if (gm.CurrentPhase == GamePhase.WaveInProgress)
                 {

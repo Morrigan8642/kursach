@@ -225,7 +225,7 @@ MonoBehaviour:
   required: 0
   customRuntimeLoaderName: 
   m_CameraImageSupport: 0
-  m_PassthroughPreSplashScreen: 0
+  m_PassthroughPreSplashScreen: 1
 --- !u!114 &-7591248491029510226
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1087,8 +1087,8 @@ MonoBehaviour:
   - {fileID: 8127291601776993140}
   - {fileID: -1835866604154244162}
   - {fileID: 8138307427169125435}
-  - {fileID: 3410902767547993937}
-  - {fileID: 7528544074176861635}
+  - {fileID: 4380430130038899194}
+  - {fileID: 9045663717981776237}
   - {fileID: 3298164568213380209}
   - {fileID: -7382343682382298959}
   - {fileID: 7746354425518333801}
@@ -1099,7 +1099,7 @@ MonoBehaviour:
   - {fileID: 1923348927079076266}
   - {fileID: 1330991386968781117}
   - {fileID: -2436165983393813540}
-  - {fileID: 6872973086058434976}
+  - {fileID: 2631205711835538041}
   - {fileID: 6730465793224889687}
   - {fileID: -905532785698061016}
   - {fileID: -8695955201372404009}
@@ -1308,7 +1308,7 @@ MonoBehaviour:
   required: 0
   customRuntimeLoaderName: 
   m_CameraImageSupport: 0
-  m_PassthroughPreSplashScreen: 0
+  m_PassthroughPreSplashScreen: 1
 --- !u!114 &-532194121422872633
 MonoBehaviour:
   m_ObjectHideFlags: 0

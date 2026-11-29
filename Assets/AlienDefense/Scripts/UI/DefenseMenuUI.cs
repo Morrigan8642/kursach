@@ -11,21 +11,27 @@ using XRCommonUsages = UnityEngine.XR.CommonUsages;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// World-space MR Defense / Build Menu toggled on a button press
-    /// (Controller Menu/X/B button, Left-hand pinch gesture, or M/Tab key in Editor).
+    /// Holographic Building Menu projected above the player's Left Hand / Controller!
+    /// - Hidden right after pressing «ИГРАТЬ» so the room is completely clean.
+    /// - Toggles on Controller button (X / Y / Menu on left, or B on right), Left pinch, or M/Tab in Editor.
+    /// - Smoothly hovers above the left hand/controller facing the player's eyes.
+    /// - Pressing «ГОТОВО» closes the hologram and launches the wave!
     /// </summary>
     public class DefenseMenuUI : MonoBehaviour
     {
-        [Header("Menu Root & Positioning")]
+        [Header("Menu Root & Hologram Positioning")]
         [SerializeField] GameObject menuPanelRoot;
-        [SerializeField] float spawnDistanceFromHead = 0.72f;
-        [SerializeField] float verticalOffset = -0.06f;
+        [SerializeField] Vector3 handHoverOffset = new Vector3(0f, 0.15f, 0.04f);
+        [SerializeField] float hologramScaleXR = 0.00052f;
+        [SerializeField] float hologramScaleDesktop = 0.00095f;
+        [SerializeField] float desktopDistance = 0.72f;
+        [SerializeField] float followSmoothSpeed = 12f;
 
         [Header("Status Texts")]
         [SerializeField] TMP_Text statusText;
         [SerializeField] TMP_Text statsText;
 
-        [Header("Selection Buttons")]
+        [Header("Building Picture Buttons")]
         [SerializeField] Button coreFlagButton;
         [SerializeField] Button wallButton;
         [SerializeField] Button cannonButton;
@@ -41,6 +47,8 @@ namespace AlienDefenseMR
 
         [Header("References")]
         [SerializeField] SurfacePlacementController placementController;
+        [SerializeField] Transform leftHandTransform;
+        [SerializeField] Transform xrOriginTransform;
 
         bool isOpen;
         bool prevMenuButtonDown;
@@ -53,11 +61,19 @@ namespace AlienDefenseMR
             if (placementController == null)
                 placementController = FindAnyObjectByType<SurfacePlacementController>();
 
+            if (xrOriginTransform == null)
+            {
+                var origin = FindAnyObjectByType<Unity.XR.CoreUtils.XROrigin>();
+                if (origin != null) xrOriginTransform = origin.transform;
+            }
+
             BindButtons();
             SubscribeGameEvents();
             TryGetHandSubsystem();
+            AutoFindLeftHandTransform();
 
-            HandlePhaseChanged(GameManager.Instance != null ? GameManager.Instance.CurrentPhase : GamePhase.MainMenu);
+            // Always start hidden when game launches or Play is pressed!
+            SetMenuOpen(false, snapPosition: false);
             RefreshStats();
         }
 
@@ -86,11 +102,13 @@ namespace AlienDefenseMR
 
             if (WasMenuTogglePressedThisFrame())
             {
-                SetMenuOpen(!isOpen, reposition: true);
+                SetMenuOpen(!isOpen, snapPosition: true);
             }
 
             if (isOpen)
             {
+                UpdateHologramTransform(snap: false);
+
                 statsRefreshTimer -= Time.deltaTime;
                 if (statsRefreshTimer <= 0f)
                 {
@@ -100,28 +118,88 @@ namespace AlienDefenseMR
             }
         }
 
-        public void SetMenuOpen(bool open, bool reposition)
+        public void SetMenuOpen(bool open, bool snapPosition)
         {
             isOpen = open;
             if (menuPanelRoot != null)
                 menuPanelRoot.SetActive(isOpen);
 
-            if (isOpen && reposition)
-                PositionInFrontOfPlayer();
+            if (isOpen)
+            {
+                float targetScale = XRSettings.isDeviceActive ? hologramScaleXR : hologramScaleDesktop;
+                transform.localScale = Vector3.one * targetScale;
+                if (snapPosition)
+                    UpdateHologramTransform(snap: true);
+                RefreshStats();
+            }
         }
 
-        public void PositionInFrontOfPlayer()
+        void UpdateHologramTransform(bool snap)
         {
             Camera cam = Camera.main;
             if (cam == null) return;
 
-            Vector3 forward = cam.transform.forward;
-            forward.y = 0f;
-            if (forward.sqrMagnitude < 0.001f) forward = Vector3.forward;
-            forward.Normalize();
+            Vector3 targetPos;
+            Quaternion targetRot;
 
-            transform.position = cam.transform.position + forward * spawnDistanceFromHead + Vector3.up * verticalOffset;
-            transform.rotation = Quaternion.LookRotation(forward, Vector3.up);
+            if (XRSettings.isDeviceActive && TryGetLeftHandWorldPosition(out Vector3 handPos))
+            {
+                // Hover like a hologram right above the left hand / controller, angled toward the player's eyes
+                targetPos = handPos + Vector3.up * handHoverOffset.y + cam.transform.forward * handHoverOffset.z;
+                Vector3 toFace = targetPos - cam.transform.position;
+                targetRot = toFace.sqrMagnitude > 0.001f
+                    ? Quaternion.LookRotation(toFace.normalized, Vector3.up)
+                    : cam.transform.rotation;
+            }
+            else
+            {
+                // Editor / fallback: hover comfortably in front of camera
+                Vector3 fwd = cam.transform.forward;
+                fwd.y = 0f;
+                if (fwd.sqrMagnitude < 0.001f) fwd = Vector3.forward;
+                fwd.Normalize();
+                targetPos = cam.transform.position + fwd * desktopDistance + Vector3.up * -0.05f;
+                targetRot = Quaternion.LookRotation(fwd, Vector3.up);
+            }
+
+            if (snap)
+            {
+                transform.position = targetPos;
+                transform.rotation = targetRot;
+            }
+            else
+            {
+                float t = Mathf.Clamp01(followSmoothSpeed * Time.deltaTime);
+                transform.position = Vector3.Lerp(transform.position, targetPos, t);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, t);
+            }
+        }
+
+        bool TryGetLeftHandWorldPosition(out Vector3 worldPos)
+        {
+            if (handSubsystem != null && handSubsystem.running && handSubsystem.leftHand.isTracked)
+            {
+                var palm = handSubsystem.leftHand.GetJoint(XRHandJointID.Palm);
+                if (palm.TryGetPose(out Pose palmPose))
+                {
+                    worldPos = xrOriginTransform != null
+                        ? xrOriginTransform.TransformPoint(palmPose.position)
+                        : palmPose.position;
+                    return true;
+                }
+            }
+
+            if (leftHandTransform == null || !leftHandTransform.gameObject.activeInHierarchy)
+                AutoFindLeftHandTransform();
+
+            if (leftHandTransform != null && leftHandTransform.gameObject.activeInHierarchy)
+            {
+                worldPos = leftHandTransform.position;
+                return true;
+            }
+
+            worldPos = Vector3.zero;
+            return false;
         }
 
         void BindButtons()
@@ -130,36 +208,45 @@ namespace AlienDefenseMR
                 coreFlagButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.CoreFlag, "Выбрано: Ядро (Флаг)"));
 
             if (wallButton != null)
-                wallButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.DefenseWall, "Выбрано: Стена (20 ресурсов)"));
+                wallButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.DefenseWall, "Выбрано: Стена (20)"));
 
             if (cannonButton != null)
-                cannonButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.CannonTurret, "Выбрано: Пушка (50 ресурсов)"));
+                cannonButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.CannonTurret, "Выбрано: Пушка (50)"));
 
             if (laserButton != null)
-                laserButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.LaserTower, "Выбрано: Лазер (80 ресурсов)"));
+                laserButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.LaserTower, "Выбрано: Лазер (80)"));
 
             if (cryoButton != null)
-                cryoButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.CryoTower, "Выбрано: Крио-башня (65 ресурсов)"));
+                cryoButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.CryoTower, "Выбрано: Крио (65)"));
 
             if (rocketButton != null)
-                rocketButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.RocketLauncher, "Выбрано: Ракетница (95 ресурсов)"));
+                rocketButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.RocketLauncher, "Выбрано: Ракетница (95)"));
 
             if (marineButton != null)
-                marineButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.SpaceMarine, "Выбрано: Солдат-защитник (40 ресурсов)"));
+                marineButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.SpaceMarine, "Выбрано: Солдат (40)"));
 
             if (combatModeButton != null)
                 combatModeButton.onClick.AddListener(() =>
                 {
                     if (placementController != null) placementController.SelectItem(PlacementItemType.None);
-                    HandleStatusMessage("Режим боя: бейте врагов и тарелки руками!");
                     SetMenuOpen(false, false);
                 });
 
             if (startWaveButton != null)
                 startWaveButton.onClick.AddListener(() =>
                 {
-                    if (GameManager.Instance != null)
-                        GameManager.Instance.StartNextWave();
+                    if (GameManager.Instance == null) return;
+                    if (GameManager.Instance.ActiveCore == null)
+                    {
+                        HandleStatusMessage("Сначала поставьте Ядро (Флаг) на стол!");
+                        return;
+                    }
+
+                    if (placementController != null)
+                        placementController.SelectItem(PlacementItemType.None);
+
+                    SetMenuOpen(false, false);
+                    GameManager.Instance.StartNextWave();
                 });
 
             if (restartButton != null)
@@ -188,13 +275,11 @@ namespace AlienDefenseMR
 
         void HandlePhaseChanged(GamePhase phase)
         {
-            if (phase == GamePhase.MainMenu || phase == GamePhase.Victory || phase == GamePhase.GameOver)
+            // Keep hologram hidden on MainMenu, right after Play (PlaceCore), and on EndGame!
+            if (phase == GamePhase.MainMenu || phase == GamePhase.PlaceCore ||
+                phase == GamePhase.Victory || phase == GamePhase.GameOver)
             {
                 SetMenuOpen(false, false);
-            }
-            else if (phase == GamePhase.PlaceCore || phase == GamePhase.Preparation)
-            {
-                SetMenuOpen(true, reposition: true);
             }
 
             RefreshStats();
@@ -215,15 +300,11 @@ namespace AlienDefenseMR
 
             var gm = GameManager.Instance;
             int coreHp = gm.ActiveCore != null ? Mathf.CeilToInt(gm.ActiveCore.CurrentHealth) : 0;
-            string extra = gm.CurrentPhase == GamePhase.Preparation
-                ? $"Таймер: {Mathf.CeilToInt(gm.BuildTimerRemaining)}с"
-                : $"Врагов: {gm.RemainingEnemies}";
-
-            statsText.text = $"Волна: {gm.CurrentWave}/{gm.TotalWaves} | Ресурсы: {gm.Energy} | Ядро: {coreHp} | {extra}";
+            statsText.text = $"Волна: {gm.CurrentWave}/{gm.TotalWaves}  |  Ресурсы: {gm.Energy}  |  Ядро: {coreHp}";
 
             if (startWaveButton != null)
             {
-                startWaveButton.interactable = gm.ActiveCore != null && gm.CurrentPhase == GamePhase.Preparation;
+                startWaveButton.interactable = gm.ActiveCore != null && gm.CurrentPhase != GamePhase.WaveInProgress;
             }
         }
 
@@ -241,6 +322,7 @@ namespace AlienDefenseMR
             {
                 if (left.TryGetFeatureValue(XRCommonUsages.menuButton, out bool menuBtn) && menuBtn) pressedNow = true;
                 if (left.TryGetFeatureValue(XRCommonUsages.primaryButton, out bool xBtn) && xBtn) pressedNow = true;
+                if (left.TryGetFeatureValue(XRCommonUsages.secondaryButton, out bool yBtn) && yBtn) pressedNow = true;
             }
 
             XRInputDevice right = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
@@ -275,6 +357,20 @@ namespace AlienDefenseMR
             SubsystemManager.GetSubsystems(subsystems);
             if (subsystems.Count > 0)
                 handSubsystem = subsystems[0];
+        }
+
+        void AutoFindLeftHandTransform()
+        {
+            foreach (var t in FindObjectsByType<Transform>(FindObjectsSortMode.None))
+            {
+                if (!t.gameObject.activeInHierarchy) continue;
+                string n = t.name.ToLowerInvariant();
+                if (n.Contains("left controller") || n == "leftcontroller" || n.Contains("left hand"))
+                {
+                    leftHandTransform = t;
+                    return;
+                }
+            }
         }
     }
 }
