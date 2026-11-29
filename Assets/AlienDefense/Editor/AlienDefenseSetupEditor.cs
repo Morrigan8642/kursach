@@ -1361,9 +1361,25 @@ namespace AlienDefenseMR.Editor
             Button btnStart = CreateButton(row3.transform, "BtnReady", "ГОТОВО — ЗАПУСТИТЬ ИГРУ", new Color(0.08f, 0.74f, 0.42f, 0.96f));
             Button btnRestart = CreateButton(row3.transform, "BtnRestart", "Сбросить", new Color(0.22f, 0.25f, 0.35f, 0.92f));
 
+            // Compact glowing wrist toggle button hovering over left hand whenever hologram is closed
+            var wristRoot = new GameObject("WristTogglePill");
+            wristRoot.transform.SetParent(canvasGo.transform, false);
+            var wr = wristRoot.AddComponent<RectTransform>();
+            wr.sizeDelta = new Vector2(260f, 76f);
+            wr.anchoredPosition = Vector2.zero;
+            Button btnWrist = CreateSizedButton(wristRoot.transform, "BtnOpenHolo", "ПОСТРОЙКИ", new Color(0.08f, 0.56f, 0.85f, 0.92f), 76f);
+            var bwr = btnWrist.GetComponent<RectTransform>();
+            bwr.anchorMin = Vector2.zero;
+            bwr.anchorMax = Vector2.one;
+            bwr.offsetMin = Vector2.zero;
+            bwr.offsetMax = Vector2.zero;
+            wristRoot.SetActive(false);
+
             var menuUI = canvasGo.AddComponent<DefenseMenuUI>();
             var soMenu = new SerializedObject(menuUI);
             soMenu.FindProperty("menuPanelRoot").objectReferenceValue = panel;
+            soMenu.FindProperty("wristToggleRoot").objectReferenceValue = wristRoot;
+            soMenu.FindProperty("wristToggleButton").objectReferenceValue = btnWrist;
             soMenu.FindProperty("statusText").objectReferenceValue = statusText;
             soMenu.FindProperty("statsText").objectReferenceValue = statsText;
             soMenu.FindProperty("coreFlagButton").objectReferenceValue = btnCore;

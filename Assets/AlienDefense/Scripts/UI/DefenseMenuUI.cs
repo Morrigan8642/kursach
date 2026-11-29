@@ -21,7 +21,9 @@ namespace AlienDefenseMR
     {
         [Header("Menu Root & Hologram Positioning")]
         [SerializeField] GameObject menuPanelRoot;
-        [SerializeField] Vector3 handHoverOffset = new Vector3(0f, 0.15f, 0.04f);
+        [SerializeField] GameObject wristToggleRoot;
+        [SerializeField] Button wristToggleButton;
+        [SerializeField] Vector3 handHoverOffset = new Vector3(0f, 0.16f, 0.04f);
         [SerializeField] float hologramScaleXR = 0.00052f;
         [SerializeField] float hologramScaleDesktop = 0.00095f;
         [SerializeField] float desktopDistance = 0.72f;
@@ -65,7 +67,11 @@ namespace AlienDefenseMR
             toggleMenuAction.AddBinding("<XRController>{LeftHand}/primaryButton");
             toggleMenuAction.AddBinding("<XRController>{LeftHand}/secondaryButton");
             toggleMenuAction.AddBinding("<XRController>{LeftHand}/menu");
+            toggleMenuAction.AddBinding("<XRController>{LeftHand}/gripPressed");
             toggleMenuAction.AddBinding("<XRController>{RightHand}/secondaryButton");
+            toggleMenuAction.AddBinding("<MetaQuestTouchPlusController>{LeftHand}/primaryButton");
+            toggleMenuAction.AddBinding("<MetaQuestTouchPlusController>{LeftHand}/secondaryButton");
+            toggleMenuAction.AddBinding("<MetaQuestTouchPlusController>{RightHand}/secondaryButton");
             toggleMenuAction.AddBinding("<OculusTouchController>{LeftHand}/primaryButton");
             toggleMenuAction.AddBinding("<OculusTouchController>{LeftHand}/secondaryButton");
             toggleMenuAction.AddBinding("<OculusTouchController>{RightHand}/secondaryButton");
@@ -127,10 +133,11 @@ namespace AlienDefenseMR
                 SetMenuOpen(!isOpen, snapPosition: true);
             }
 
+            // Always smoothly follow left hand/controller whether showing full hologram or compact wrist toggle pill
+            UpdateHologramTransform(snap: false);
+
             if (isOpen)
             {
-                UpdateHologramTransform(snap: false);
-
                 statsRefreshTimer -= Time.deltaTime;
                 if (statsRefreshTimer <= 0f)
                 {
@@ -143,17 +150,25 @@ namespace AlienDefenseMR
         public void SetMenuOpen(bool open, bool snapPosition)
         {
             isOpen = open;
+            bool inGameplay = GameManager.Instance != null &&
+                              GameManager.Instance.CurrentPhase != GamePhase.MainMenu &&
+                              GameManager.Instance.CurrentPhase != GamePhase.Victory &&
+                              GameManager.Instance.CurrentPhase != GamePhase.GameOver;
+
             if (menuPanelRoot != null)
-                menuPanelRoot.SetActive(isOpen);
+                menuPanelRoot.SetActive(isOpen && inGameplay);
+
+            if (wristToggleRoot != null)
+                wristToggleRoot.SetActive(!isOpen && inGameplay);
+
+            float targetScale = XRSettings.isDeviceActive ? hologramScaleXR : hologramScaleDesktop;
+            transform.localScale = Vector3.one * targetScale;
+
+            if (snapPosition)
+                UpdateHologramTransform(snap: true);
 
             if (isOpen)
-            {
-                float targetScale = XRSettings.isDeviceActive ? hologramScaleXR : hologramScaleDesktop;
-                transform.localScale = Vector3.one * targetScale;
-                if (snapPosition)
-                    UpdateHologramTransform(snap: true);
                 RefreshStats();
-            }
         }
 
         void UpdateHologramTransform(bool snap)
@@ -226,6 +241,9 @@ namespace AlienDefenseMR
 
         void BindButtons()
         {
+            if (wristToggleButton != null)
+                wristToggleButton.onClick.AddListener(() => SetMenuOpen(true, snapPosition: true));
+
             if (coreFlagButton != null)
                 coreFlagButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.CoreFlag, "Выбрано: Ядро (Флаг)"));
 
@@ -356,6 +374,7 @@ namespace AlienDefenseMR
                 if (left.TryGetFeatureValue(XRCommonUsages.menuButton, out bool menuBtn) && menuBtn) pressedNow = true;
                 if (left.TryGetFeatureValue(XRCommonUsages.primaryButton, out bool xBtn) && xBtn) pressedNow = true;
                 if (left.TryGetFeatureValue(XRCommonUsages.secondaryButton, out bool yBtn) && yBtn) pressedNow = true;
+                if (left.TryGetFeatureValue(XRCommonUsages.gripButton, out bool gripBtn) && gripBtn) pressedNow = true;
             }
 
             XRInputDevice right = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
