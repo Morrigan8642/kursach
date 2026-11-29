@@ -48,10 +48,12 @@ namespace AlienDefenseMR
         readonly List<ARRaycastHit> arHits = new();
         readonly List<Vector3> placedPositions = new();
 
-        // Native OpenXR InputSystem actions (100% reliable on Meta Quest 3 Touch Plus!)
+        // Native OpenXR InputSystem actions using exact XRI usage bindings
         InputAction placeTriggerAction;
         InputAction placeButtonAction;
+        InputAction cancelPlaceAction;
         InputAction rightStickAction;
+        XRBaseInteractor rightInteractor;
 
         bool prevLegacyTrigger;
         bool prevPinchPressed;
@@ -63,19 +65,25 @@ namespace AlienDefenseMR
         void OnEnable()
         {
             placeTriggerAction = new InputAction("XRPlaceTrigger", InputActionType.Button);
-            placeTriggerAction.AddBinding("<XRController>{RightHand}/triggerPressed");
-            placeTriggerAction.AddBinding("<XRController>{RightHand}/trigger").WithInteraction("press(pressPoint=0.55)");
+            placeTriggerAction.AddBinding("<XRController>{RightHand}/{TriggerButton}");
+            placeTriggerAction.AddBinding("<XRController>{RightHand}/{Trigger}").WithInteraction("press(pressPoint=0.55)");
+            placeTriggerAction.AddBinding("<HandInteraction>{RightHand}/pointerActivated");
             placeTriggerAction.AddBinding("<OculusTouchController>{RightHand}/triggerPressed");
-            placeTriggerAction.AddBinding("<MetaAimHand>{RightHand}/indexPressed");
             placeTriggerAction.Enable();
 
             placeButtonAction = new InputAction("XRPlaceButtonA", InputActionType.Button);
-            placeButtonAction.AddBinding("<XRController>{RightHand}/primaryButton");
+            placeButtonAction.AddBinding("<XRController>{RightHand}/{PrimaryButton}");
             placeButtonAction.AddBinding("<OculusTouchController>{RightHand}/primaryButton");
             placeButtonAction.Enable();
 
-            rightStickAction = new InputAction("XRRightStick", InputActionType.Value, "<XRController>{RightHand}/thumbstick");
-            rightStickAction.AddBinding("<XRController>{RightHand}/primary2DAxis");
+            cancelPlaceAction = new InputAction("XRCancelPlace", InputActionType.Button);
+            cancelPlaceAction.AddBinding("<XRController>{RightHand}/{GripButton}");
+            cancelPlaceAction.AddBinding("<OculusTouchController>{RightHand}/gripPressed");
+            cancelPlaceAction.Enable();
+
+            rightStickAction = new InputAction("XRRightStick", InputActionType.Value);
+            rightStickAction.AddBinding("<XRController>{RightHand}/{Primary2DAxis}");
+            rightStickAction.AddBinding("<XRController>{RightHand}/thumbstick");
             rightStickAction.Enable();
         }
 
@@ -85,6 +93,8 @@ namespace AlienDefenseMR
             placeTriggerAction?.Dispose();
             placeButtonAction?.Disable();
             placeButtonAction?.Dispose();
+            cancelPlaceAction?.Disable();
+            cancelPlaceAction?.Dispose();
             rightStickAction?.Disable();
             rightStickAction?.Dispose();
         }
@@ -110,7 +120,22 @@ namespace AlienDefenseMR
             if (boundingBoxManager == null)
                 boundingBoxManager = FindAnyObjectByType<ARBoundingBoxManager>();
 
-            if (SelectedItem == PlacementItemType.None)
+            if (SelectedItem == PlacementItemType.None || DefenseMenuUI.IsAnyMenuOpen)
+            {
+                SetGhostVisible(false);
+                if (aimLine != null) aimLine.enabled = false;
+                return;
+            }
+
+            // Right Grip cancels active placement selection immediately
+            if (cancelPlaceAction != null && cancelPlaceAction.WasPressedThisFrame())
+            {
+                SelectItem(PlacementItemType.None);
+                return;
+            }
+
+            // If right ray is hovering any UI (like the wrist «ПОСТРОЙКИ» pill), hide ghost & block placement!
+            if (IsRightRayHoveringUI())
             {
                 SetGhostVisible(false);
                 if (aimLine != null) aimLine.enabled = false;
@@ -160,6 +185,11 @@ namespace AlienDefenseMR
             {
                 PlaceSelectedItem(hitPos, surfaceBounds);
             }
+        }
+
+        public void SuppressPlacementBriefly(float seconds)
+        {
+            ignorePlaceUntilTime = Mathf.Max(ignorePlaceUntilTime, Time.time + seconds);
         }
 
         public void SelectItem(PlacementItemType itemType)
@@ -379,10 +409,41 @@ namespace AlienDefenseMR
             if (GameManager.Instance != null && GameManager.Instance.ActiveCore != null)
                 return GameManager.Instance.ActiveCore.transform.position.y;
 
-            if (Camera.main != null)
-                return Mathf.Max(0.45f, Camera.main.transform.position.y - fallbackTableOffsetBelowHead + manualTableHeightOffset);
+            // Standard desk height above real Quest 3 floor (0.76m) — never floats at chest height when standing!
+            return Mathf.Clamp(0.76f + manualTableHeightOffset, 0.35f, 1.25f);
+        }
 
-            return 0.85f + manualTableHeightOffset;
+        bool IsRightRayHoveringUI()
+        {
+            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+                return true;
+
+            if (rightInteractor is XRRayInteractor rayInteractor && rayInteractor.IsOverUIGameObject())
+                return true;
+
+            // Also check via world-space raycast against any UI Canvas collider/rect
+            Ray r = GetAimRay();
+            foreach (var canvas in FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+            {
+                if (canvas == null || !canvas.isActiveAndEnabled || canvas.renderMode != RenderMode.WorldSpace) continue;
+                var rt = canvas.GetComponent<RectTransform>();
+                if (rt == null) continue;
+                Plane p = new Plane(rt.forward, rt.position);
+                if (p.Raycast(r, out float enter) && enter > 0.05f && enter < 2.0f)
+                {
+                    Vector3 localPt = rt.InverseTransformPoint(r.GetPoint(enter));
+                    if (rt.rect.Contains(new Vector2(localPt.x, localPt.y)))
+                    {
+                        // Check if any active child graphic is visible
+                        foreach (var child in canvas.GetComponentsInChildren<UnityEngine.UI.Button>(false))
+                        {
+                            if (child.gameObject.activeInHierarchy) return true;
+                        }
+                    }
+                }
+            }
+
+            return false;
         }
 
         Ray GetAimRay()
@@ -544,6 +605,7 @@ namespace AlienDefenseMR
                 if (fullName.ToLowerInvariant().Contains("right") &&
                     (interactor is NearFarInteractor || interactor is XRRayInteractor))
                 {
+                    rightInteractor = interactor;
                     rightAimTransform = interactor.transform;
                     return;
                 }

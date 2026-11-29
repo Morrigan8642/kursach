@@ -642,7 +642,7 @@ namespace AlienDefenseMR.Editor
             }
             else
             {
-                root.AddComponent<AutoPlayGLBAnimation>();
+                AttachGLBAnimations(root, "SpaceMarineModel.glb");
             }
 
             var firePoint = new GameObject("FirePoint");
@@ -678,7 +678,7 @@ namespace AlienDefenseMR.Editor
             }
             else
             {
-                root.AddComponent<AutoPlayGLBAnimation>();
+                AttachGLBAnimations(root, "SpaceEngineerModel.glb");
             }
 
             var emitter = new GameObject("RepairEmitter");
@@ -721,7 +721,7 @@ namespace AlienDefenseMR.Editor
             }
             else
             {
-                root.AddComponent<AutoPlayGLBAnimation>();
+                AttachGLBAnimations(root, "SniperTrooperModel.glb");
             }
 
             var firePoint = new GameObject("FirePoint");
@@ -764,7 +764,7 @@ namespace AlienDefenseMR.Editor
             if (model != null)
             {
                 mainRenderer = model.GetComponentInChildren<Renderer>();
-                root.AddComponent<AutoPlayGLBAnimation>();
+                AttachGLBAnimations(root, modelFileName);
             }
             else
             {
@@ -1129,6 +1129,11 @@ namespace AlienDefenseMR.Editor
                     importer.textureType = TextureImporterType.Sprite;
                     changed = true;
                 }
+                if (importer.spriteImportMode != SpriteImportMode.Single)
+                {
+                    importer.spriteImportMode = SpriteImportMode.Single;
+                    changed = true;
+                }
                 Vector4 border = new Vector4(radius + 3, radius + 3, radius + 3, radius + 3);
                 if (importer.spriteBorder != border)
                 {
@@ -1139,6 +1144,32 @@ namespace AlienDefenseMR.Editor
             }
 
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+
+        static void AttachGLBAnimations(GameObject root, string modelFileName)
+        {
+            string path = $"{ModelDir}/{modelFileName}";
+            var allAssets = AssetDatabase.LoadAllAssetsAtPath(path);
+            var clips = new System.Collections.Generic.List<AnimationClip>();
+            if (allAssets != null)
+            {
+                foreach (var obj in allAssets)
+                {
+                    if (obj is AnimationClip clip && !clip.name.StartsWith("__preview__"))
+                        clips.Add(clip);
+                }
+            }
+
+            var player = root.AddComponent<AutoPlayGLBAnimation>();
+            if (clips.Count > 0)
+            {
+                var so = new SerializedObject(player);
+                var prop = so.FindProperty("clips");
+                prop.arraySize = clips.Count;
+                for (int i = 0; i < clips.Count; i++)
+                    prop.GetArrayElementAtIndex(i).objectReferenceValue = clips[i];
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
         }
 
         static GameObject CreatePanel(Transform parent, string name, Color bgColor, int pad = 22, float spacing = 12f)
@@ -1216,9 +1247,12 @@ namespace AlienDefenseMR.Editor
             if (!File.Exists(path)) return null;
 
             var importer = AssetImporter.GetAtPath(path) as TextureImporter;
-            if (importer != null && (importer.textureType != TextureImporterType.Sprite || importer.maxTextureSize > 256))
+            if (importer != null && (importer.textureType != TextureImporterType.Sprite ||
+                                     importer.spriteImportMode != SpriteImportMode.Single ||
+                                     importer.maxTextureSize > 256))
             {
                 importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single;
                 importer.maxTextureSize = 256;
                 importer.SaveAndReimport();
             }
@@ -1355,7 +1389,7 @@ namespace AlienDefenseMR.Editor
             Button btnSniper = CreateIconCardButton(row2.transform, "BtnSniper", "Снайпер", "75 рес.", "Icon_SniperTrooper.png", new Color(0.72f, 0.55f, 1f));
             Button btnLaser = CreateIconCardButton(row2.transform, "BtnLaser", "Лазер", "80 рес.", "Icon_LaserTower.png", new Color(1f, 0.3f, 0.45f));
             Button btnRocket = CreateIconCardButton(row2.transform, "BtnRocket", "Ракетница", "95 рес.", "Icon_RocketLauncher.png", new Color(1f, 0.5f, 0.2f));
-            Button btnCombat = CreateIconCardButton(row2.transform, "BtnCombat", "Скрыть", "ЗАКРЫТЬ", null, new Color(0.65f, 0.75f, 0.88f));
+            Button btnCombat = CreateIconCardButton(row2.transform, "BtnCombat", "Отмена", "СБРОС ВЫБОРА", null, new Color(0.95f, 0.45f, 0.45f));
 
             var row3 = CreateHorizontalRow(panel.transform, "ActionRow", 66f);
             Button btnStart = CreateButton(row3.transform, "BtnReady", "ГОТОВО — ЗАПУСТИТЬ ИГРУ", new Color(0.08f, 0.74f, 0.42f, 0.96f));

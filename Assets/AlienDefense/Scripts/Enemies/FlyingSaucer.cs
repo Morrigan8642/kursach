@@ -90,10 +90,14 @@ namespace AlienDefenseMR
             nextPos.y = Mathf.Lerp(transform.position.y, desiredY, 3.5f * Time.deltaTime);
 
             transform.position = nextPos;
-            transform.rotation = Quaternion.Slerp(
-                transform.rotation,
-                Quaternion.LookRotation(dir, Vector3.up),
-                6f * Time.deltaTime);
+
+            // Keep UFO strictly horizontal & upright (never pitch sideways/nose-down!)
+            Vector3 flatDir = new Vector3(dir.x, 0f, dir.z);
+            if (flatDir.sqrMagnitude > 0.0001f)
+            {
+                Quaternion levelRot = Quaternion.LookRotation(flatDir.normalized, Vector3.up);
+                transform.rotation = Quaternion.Slerp(transform.rotation, levelRot, 6f * Time.deltaTime);
+            }
         }
 
         public void SwatByHand(Vector3 handVelocity, float swatDamage)

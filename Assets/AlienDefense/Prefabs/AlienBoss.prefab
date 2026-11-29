@@ -48,6 +48,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ce0d636d090f2774ab932d29d5ab3350, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AlienDefenseMR.AutoPlayGLBAnimation
+  clips:
+  - {fileID: 8307605279966341578, guid: 080425e1e01195e4680d0d1aadfb8352, type: 3}
+  - {fileID: -5936827723682632973, guid: 080425e1e01195e4680d0d1aadfb8352, type: 3}
+  - {fileID: -9111813332925242845, guid: 080425e1e01195e4680d0d1aadfb8352, type: 3}
   playbackSpeed: 1
 --- !u!136 &1001239528883537021
 CapsuleCollider:

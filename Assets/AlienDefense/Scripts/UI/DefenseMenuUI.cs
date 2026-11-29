@@ -54,6 +54,8 @@ namespace AlienDefenseMR
         [SerializeField] Transform leftHandTransform;
         [SerializeField] Transform xrOriginTransform;
 
+        public static bool IsAnyMenuOpen { get; private set; }
+
         bool isOpen;
         bool prevMenuButtonDown;
         bool prevHandGestureDown;
@@ -64,14 +66,10 @@ namespace AlienDefenseMR
         void OnEnable()
         {
             toggleMenuAction = new InputAction("XRToggleHoloMenu", InputActionType.Button);
-            toggleMenuAction.AddBinding("<XRController>{LeftHand}/primaryButton");
-            toggleMenuAction.AddBinding("<XRController>{LeftHand}/secondaryButton");
-            toggleMenuAction.AddBinding("<XRController>{LeftHand}/menu");
-            toggleMenuAction.AddBinding("<XRController>{LeftHand}/gripPressed");
-            toggleMenuAction.AddBinding("<XRController>{RightHand}/secondaryButton");
-            toggleMenuAction.AddBinding("<MetaQuestTouchPlusController>{LeftHand}/primaryButton");
-            toggleMenuAction.AddBinding("<MetaQuestTouchPlusController>{LeftHand}/secondaryButton");
-            toggleMenuAction.AddBinding("<MetaQuestTouchPlusController>{RightHand}/secondaryButton");
+            toggleMenuAction.AddBinding("<XRController>{LeftHand}/{PrimaryButton}");
+            toggleMenuAction.AddBinding("<XRController>{LeftHand}/{SecondaryButton}");
+            toggleMenuAction.AddBinding("<XRController>{LeftHand}/{Menu}");
+            toggleMenuAction.AddBinding("<XRController>{RightHand}/{SecondaryButton}");
             toggleMenuAction.AddBinding("<OculusTouchController>{LeftHand}/primaryButton");
             toggleMenuAction.AddBinding("<OculusTouchController>{LeftHand}/secondaryButton");
             toggleMenuAction.AddBinding("<OculusTouchController>{RightHand}/secondaryButton");
@@ -154,6 +152,8 @@ namespace AlienDefenseMR
                               GameManager.Instance.CurrentPhase != GamePhase.MainMenu &&
                               GameManager.Instance.CurrentPhase != GamePhase.Victory &&
                               GameManager.Instance.CurrentPhase != GamePhase.GameOver;
+
+            IsAnyMenuOpen = isOpen && inGameplay;
 
             if (menuPanelRoot != null)
                 menuPanelRoot.SetActive(isOpen && inGameplay);
@@ -242,7 +242,12 @@ namespace AlienDefenseMR
         void BindButtons()
         {
             if (wristToggleButton != null)
-                wristToggleButton.onClick.AddListener(() => SetMenuOpen(true, snapPosition: true));
+                wristToggleButton.onClick.AddListener(() =>
+                {
+                    if (placementController != null)
+                        placementController.SuppressPlacementBriefly(0.4f);
+                    SetMenuOpen(true, snapPosition: true);
+                });
 
             if (coreFlagButton != null)
                 coreFlagButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.CoreFlag, "Выбрано: Ядро (Флаг)"));
