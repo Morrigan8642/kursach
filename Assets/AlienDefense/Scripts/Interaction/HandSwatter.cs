@@ -19,8 +19,8 @@ namespace AlienDefenseMR
     public class HandSwatter : MonoBehaviour
     {
         [Header("Combat Tuning")]
-        [SerializeField] float hitRadius = 0.24f;
-        [SerializeField] float minSwingSpeed = 0.03f;
+        [SerializeField] float hitRadius = 0.065f;
+        [SerializeField] float minSwingSpeed = 0.05f;
         [SerializeField] float baseHitDamage = 45f;
         [SerializeField] float speedDamageMultiplier = 28f;
         [SerializeField] float maxHitDamage = 140f;
@@ -138,8 +138,8 @@ namespace AlienDefenseMR
                 var enemy = col.GetComponentInParent<EnemyBase>();
                 if (enemy == null || enemy.IsDead) continue;
 
-                // Flying saucers can be swatted on any touch/slap; ground aliens require slight swing
-                if (enemy.Kind != EnemyKind.FlyingSaucer && speed < minSwingSpeed)
+                // Flying saucers can be swatted on contact/slap; ground aliens require slight swing
+                if (enemy.IsGroundEnemy && speed < minSwingSpeed)
                     continue;
 
                 int id = enemy.GetInstanceID();
@@ -150,7 +150,7 @@ namespace AlienDefenseMR
 
                 float damage = Mathf.Clamp(baseHitDamage + speed * speedDamageMultiplier, baseHitDamage, maxHitDamage);
                 // Flying saucers take extra swat damage so a clean slap knocks them out immediately!
-                if (enemy.Kind == EnemyKind.FlyingSaucer)
+                if (!enemy.IsGroundEnemy)
                     damage = Mathf.Max(damage, 120f);
 
                 Vector3 hitVel = speed > 0.15f

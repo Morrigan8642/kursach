@@ -78,9 +78,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ce0d636d090f2774ab932d29d5ab3350, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AlienDefenseMR.AutoPlayGLBAnimation
+  modelRoot: {fileID: 1522863164493789683}
   clips:
   - {fileID: -3453614738893446924, guid: 96fe9a141fb91a644af5b241c4c7702d, type: 3}
   playbackSpeed: 1
+  defaultToAttackClip: 0
 --- !u!114 &1346286321663864507
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -200,6 +202,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 3150474306388093854, guid: 96fe9a141fb91a644af5b241c4c7702d, type: 3}
+--- !u!1 &1522863164493789683 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 2107409826236812522, guid: 96fe9a141fb91a644af5b241c4c7702d, type: 3}
+  m_PrefabInstance: {fileID: 584709187606328601}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &4682496351023333701 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -3970243614316841892, guid: 96fe9a141fb91a644af5b241c4c7702d, type: 3}

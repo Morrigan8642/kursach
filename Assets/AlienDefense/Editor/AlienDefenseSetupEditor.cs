@@ -642,7 +642,7 @@ namespace AlienDefenseMR.Editor
             }
             else
             {
-                AttachGLBAnimations(root, "SpaceMarineModel.glb");
+                AttachGLBAnimations(root, model, "SpaceMarineModel.glb", defaultToAttack: true);
             }
 
             var firePoint = new GameObject("FirePoint");
@@ -678,7 +678,7 @@ namespace AlienDefenseMR.Editor
             }
             else
             {
-                AttachGLBAnimations(root, "SpaceEngineerModel.glb");
+                AttachGLBAnimations(root, model, "SpaceEngineerModel.glb", defaultToAttack: true);
             }
 
             var emitter = new GameObject("RepairEmitter");
@@ -721,7 +721,7 @@ namespace AlienDefenseMR.Editor
             }
             else
             {
-                AttachGLBAnimations(root, "SniperTrooperModel.glb");
+                AttachGLBAnimations(root, model, "SniperTrooperModel.glb", defaultToAttack: true);
             }
 
             var firePoint = new GameObject("FirePoint");
@@ -764,7 +764,7 @@ namespace AlienDefenseMR.Editor
             if (model != null)
             {
                 mainRenderer = model.GetComponentInChildren<Renderer>();
-                AttachGLBAnimations(root, modelFileName);
+                AttachGLBAnimations(root, model, modelFileName, defaultToAttack: false);
             }
             else
             {
@@ -778,7 +778,8 @@ namespace AlienDefenseMR.Editor
                 mainRenderer = body.GetComponent<Renderer>();
             }
 
-            var hpFill = CreateHealthBar(root.transform, targetHeight + 0.025f, Mathf.Clamp(targetHeight * 0.7f, 0.055f, 0.14f), matHp);
+            // Enemy HP bars removed per playtest feedback for cleaner MR visuals
+            Transform hpFill = null;
 
             var col = root.AddComponent<CapsuleCollider>();
             col.center = new Vector3(0, targetHeight * 0.5f, 0);
@@ -828,10 +829,11 @@ namespace AlienDefenseMR.Editor
                 mainRenderer = hull.GetComponent<Renderer>();
             }
 
-            var hpFill = CreateHealthBar(root.transform, targetHeight * 0.65f + 0.025f, 0.095f, matHp);
+            // Enemy HP bars removed per playtest feedback for cleaner MR visuals
+            Transform hpFill = null;
 
             var col = root.AddComponent<SphereCollider>();
-            col.radius = Mathf.Max(0.16f, targetHeight * 1.45f);
+            col.radius = Mathf.Clamp(targetHeight * 0.68f, 0.065f, 0.095f);
 
             var rb = root.AddComponent<Rigidbody>();
             rb.useGravity = false;
@@ -866,7 +868,7 @@ namespace AlienDefenseMR.Editor
                 GameObject model = TryAttachNormalizedModel(ring.transform, modelFileName, 0.06f, ref attached);
                 if (model != null)
                 {
-                    AttachGLBAnimations(root, modelFileName);
+                    AttachGLBAnimations(root, model, modelFileName, defaultToAttack: false);
                 }
                 else
                 {
@@ -884,7 +886,7 @@ namespace AlienDefenseMR.Editor
                 {
                     // Center stargate vertically so it mounts flush on the wall center
                     model.transform.localPosition -= new Vector3(0f, 0.20f, 0f);
-                    AttachGLBAnimations(root, modelFileName);
+                    AttachGLBAnimations(root, model, modelFileName, defaultToAttack: false);
                 }
                 else
                 {
@@ -1147,7 +1149,7 @@ namespace AlienDefenseMR.Editor
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
 
-        static void AttachGLBAnimations(GameObject root, string modelFileName)
+        static void AttachGLBAnimations(GameObject root, GameObject modelRoot, string modelFileName, bool defaultToAttack = false)
         {
             string path = $"{ModelDir}/{modelFileName}";
             var allAssets = AssetDatabase.LoadAllAssetsAtPath(path);
@@ -1161,16 +1163,26 @@ namespace AlienDefenseMR.Editor
                 }
             }
 
+            // Ensure Animator exists directly on the GLB model root for PlayableGraph binding
+            if (modelRoot != null && modelRoot.GetComponent<Animator>() == null)
+            {
+                var anim = modelRoot.AddComponent<Animator>();
+                anim.applyRootMotion = false;
+                anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            }
+
             var player = root.AddComponent<AutoPlayGLBAnimation>();
+            var so = new SerializedObject(player);
+            so.FindProperty("modelRoot").objectReferenceValue = modelRoot;
+            so.FindProperty("defaultToAttackClip").boolValue = defaultToAttack;
             if (clips.Count > 0)
             {
-                var so = new SerializedObject(player);
                 var prop = so.FindProperty("clips");
                 prop.arraySize = clips.Count;
                 for (int i = 0; i < clips.Count; i++)
                     prop.GetArrayElementAtIndex(i).objectReferenceValue = clips[i];
-                so.ApplyModifiedPropertiesWithoutUndo();
             }
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         static GameObject CreatePanel(Transform parent, string name, Color bgColor, int pad = 22, float spacing = 12f)

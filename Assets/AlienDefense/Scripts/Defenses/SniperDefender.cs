@@ -15,10 +15,12 @@ namespace AlienDefenseMR
 
         float fireCooldown;
         float tracerTimer;
+        AutoPlayGLBAnimation animPlayer;
 
         void Awake()
         {
             range = 0.95f;
+            animPlayer = GetComponent<AutoPlayGLBAnimation>();
             if (tracerLine != null)
             {
                 tracerLine.positionCount = 2;
@@ -40,10 +42,16 @@ namespace AlienDefenseMR
             if (fireCooldown > 0f)
                 fireCooldown -= Time.deltaTime;
 
-            if (currentTarget != null && !currentTarget.IsDead && fireCooldown <= 0f)
+            if (currentTarget != null && !currentTarget.IsDead)
             {
-                FireSniperShot(currentTarget);
-                fireCooldown = 1f / Mathf.Max(0.1f, fireRate);
+                if (animPlayer != null)
+                    animPlayer.PlayAttack(0.8f);
+
+                if (fireCooldown <= 0f)
+                {
+                    FireSniperShot(currentTarget);
+                    fireCooldown = 1f / Mathf.Max(0.1f, fireRate);
+                }
             }
         }
 

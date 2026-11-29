@@ -14,10 +14,12 @@ namespace AlienDefenseMR
         [SerializeField] float damage = 11f;
 
         float fireCooldown;
+        AutoPlayGLBAnimation animPlayer;
 
         void Awake()
         {
             range = 0.48f;
+            animPlayer = GetComponent<AutoPlayGLBAnimation>();
         }
 
         protected override void Update()
@@ -27,10 +29,16 @@ namespace AlienDefenseMR
             if (fireCooldown > 0f)
                 fireCooldown -= Time.deltaTime;
 
-            if (currentTarget != null && !currentTarget.IsDead && fireCooldown <= 0f)
+            if (currentTarget != null && !currentTarget.IsDead)
             {
-                Shoot(currentTarget);
-                fireCooldown = 1f / Mathf.Max(0.1f, fireRate);
+                if (animPlayer != null)
+                    animPlayer.PlayAttack(0.6f);
+
+                if (fireCooldown <= 0f)
+                {
+                    Shoot(currentTarget);
+                    fireCooldown = 1f / Mathf.Max(0.1f, fireRate);
+                }
             }
         }
 

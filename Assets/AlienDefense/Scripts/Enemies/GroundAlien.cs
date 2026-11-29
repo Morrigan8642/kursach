@@ -3,9 +3,10 @@ using UnityEngine;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Ground alien (Runner, Tank, or Boss) that runs across the table toward the Core.
-    /// Stops to attack DefenseWalls blocking its path, attacks the Core once per second,
-    /// and reacts with knockback when punched by the player's hands!
+    /// Ground alien (Runner, Blaster Invader, Tank, or Boss) that advances across the table toward the Core.
+    /// - Plays real embedded Meshy skeletal walk/run & attack/shoot animations via AutoPlayGLBAnimation.
+    /// - Blaster Invaders stop at medium range and fire visible glowing plasma bolts!
+    /// - Melee aliens (Insectoid, Brute, Boss) slash/smash DefenseWalls and the Core.
     /// </summary>
     public class GroundAlien : EnemyBase
     {
@@ -15,17 +16,37 @@ namespace AlienDefenseMR
         [SerializeField] float waddleAngle = 12f;
         [SerializeField] float wallDetectDistance = 0.085f;
         [SerializeField] float knockbackResistance = 1f;
+        [SerializeField] bool isRangedBlaster;
 
         float surfaceY;
         float phaseOffset;
         Vector3 knockbackVel;
         DefenseWall blockingWall;
+        AutoPlayGLBAnimation animPlayer;
+
+        LineRenderer blasterBeam;
+        float blasterBeamTimer;
+
+        void Awake()
+        {
+            animPlayer = GetComponent<AutoPlayGLBAnimation>();
+        }
 
         public override void Initialize(CoreFlag core, float healthMultiplier, float speedMultiplier = 1f)
         {
             base.Initialize(core, healthMultiplier, speedMultiplier);
             surfaceY = core != null ? core.transform.position.y : transform.position.y;
             phaseOffset = Random.Range(0f, Mathf.PI * 2f);
+
+            if (enemyKind == EnemyKind.GroundInvader)
+            {
+                isRangedBlaster = true;
+                attackRange = Mathf.Max(attackRange, 0.30f);
+                CreateBlasterBeam();
+            }
+
+            if (animPlayer != null)
+                animPlayer.PlayMove();
         }
 
         public override void OnHandHit(Vector3 handVelocity, float damage)
@@ -49,6 +70,14 @@ namespace AlienDefenseMR
         protected override void Update()
         {
             base.Update();
+
+            if (blasterBeamTimer > 0f)
+            {
+                blasterBeamTimer -= Time.deltaTime;
+                if (blasterBeamTimer <= 0f && blasterBeam != null)
+                    blasterBeam.enabled = false;
+            }
+
             if (IsDead || targetCore == null) return;
 
             // Apply smooth knockback decay when punched by hand
@@ -69,35 +98,49 @@ namespace AlienDefenseMR
 
             Vector3 toTarget = targetPos - currentPos;
             float dist = toTarget.magnitude;
+            Vector3 dir = dist > 0.0001f ? toTarget / dist : transform.forward;
 
-            // 1. Check if already in range of Core -> attack once per second
-            if (dist <= attackRange)
-            {
-                AttackCoreTick();
-                return;
-            }
-
-            Vector3 dir = toTarget / dist;
             if (dir.sqrMagnitude > 0.0001f)
             {
                 Quaternion lookRot = Quaternion.LookRotation(dir, Vector3.up);
                 transform.rotation = Quaternion.Slerp(transform.rotation, lookRot, 10f * Time.deltaTime);
             }
 
-            // 2. Check if a DefenseWall is blocking our path -> stop and attack it
+            // 1. Check if in range of Core -> attack / shoot blaster!
+            if (dist <= attackRange)
+            {
+                if (animPlayer != null)
+                    animPlayer.PlayAttack(attackInterval + 0.15f);
+
+                if (attackCooldown <= 0f)
+                {
+                    AttackCoreTick();
+                    if (isRangedBlaster)
+                        FireBlasterVisual(targetCore.transform.position + Vector3.up * 0.055f);
+                }
+                return;
+            }
+
+            // 2. Check if a DefenseWall is blocking our path -> stop and attack/shoot it
+            float wallCheckDist = isRangedBlaster ? Mathf.Max(wallDetectDistance, 0.24f) : wallDetectDistance;
             if (blockingWall == null || blockingWall.IsDestroyed)
             {
-                blockingWall = FindBlockingWall(currentPos + Vector3.up * 0.03f, dir);
+                blockingWall = FindBlockingWall(currentPos + Vector3.up * 0.03f, dir, wallCheckDist);
             }
 
             if (blockingWall != null && !blockingWall.IsDestroyed)
             {
-                if (Vector3.Distance(currentPos, blockingWall.transform.position) <= wallDetectDistance + 0.06f)
+                if (Vector3.Distance(currentPos, blockingWall.transform.position) <= wallCheckDist + 0.06f)
                 {
+                    if (animPlayer != null)
+                        animPlayer.PlayAttack(attackInterval + 0.15f);
+
                     if (attackCooldown <= 0f)
                     {
                         blockingWall.TakeDamage(attackDamage);
                         attackCooldown = attackInterval;
+                        if (isRangedBlaster)
+                            FireBlasterVisual(blockingWall.transform.position + Vector3.up * 0.045f);
                     }
                     return;
                 }
@@ -108,10 +151,14 @@ namespace AlienDefenseMR
             }
 
             // 3. Move toward Core
+            if (animPlayer != null)
+                animPlayer.PlayMove();
+
             float step = moveSpeed * slowMultiplier * Time.deltaTime;
             transform.position = currentPos + dir * step;
 
-            if (visualsRoot != null)
+            // Only apply procedural waddle if there is NO embedded skeletal animation
+            if (visualsRoot != null && (animPlayer == null || !animPlayer.HasClips))
             {
                 float t = Time.time * waddleFrequency * slowMultiplier + phaseOffset;
                 float tilt = Mathf.Sin(t) * waddleAngle;
@@ -123,9 +170,44 @@ namespace AlienDefenseMR
             }
         }
 
-        DefenseWall FindBlockingWall(Vector3 origin, Vector3 dir)
+        void CreateBlasterBeam()
         {
-            if (Physics.Raycast(origin, dir, out RaycastHit hit, wallDetectDistance))
+            if (blasterBeam != null) return;
+            blasterBeam = gameObject.AddComponent<LineRenderer>();
+            blasterBeam.positionCount = 2;
+            blasterBeam.startWidth = 0.009f;
+            blasterBeam.endWidth = 0.004f;
+            blasterBeam.useWorldSpace = true;
+            blasterBeam.enabled = false;
+
+            var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+            if (shader != null)
+            {
+                var mat = new Material(shader);
+                Color col = new Color(0.25f, 1f, 0.45f, 1f);
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", col);
+                else mat.color = col;
+                blasterBeam.material = mat;
+            }
+            blasterBeam.startColor = new Color(0.45f, 1f, 0.55f);
+            blasterBeam.endColor = new Color(0.1f, 0.9f, 0.25f);
+        }
+
+        void FireBlasterVisual(Vector3 hitPos)
+        {
+            if (blasterBeam == null) CreateBlasterBeam();
+            if (blasterBeam == null) return;
+
+            Vector3 muzzle = transform.position + Vector3.up * 0.055f + transform.forward * 0.03f;
+            blasterBeam.enabled = true;
+            blasterBeam.SetPosition(0, muzzle);
+            blasterBeam.SetPosition(1, hitPos);
+            blasterBeamTimer = 0.16f;
+        }
+
+        DefenseWall FindBlockingWall(Vector3 origin, Vector3 dir, float maxDist)
+        {
+            if (Physics.Raycast(origin, dir, out RaycastHit hit, maxDist))
             {
                 return hit.collider.GetComponentInParent<DefenseWall>();
             }
