@@ -31,7 +31,9 @@ namespace AlienDefenseMR.Editor
 
         static TMP_FontAsset s_RussianFont;
         static Sprite s_HoloPanelSprite;
+        static Sprite s_HoloCardSprite;
         static Sprite s_HoloButtonSprite;
+        static Sprite s_HoloBadgeSprite;
 
         public static void BatchBuildWindowsExe()
         {
@@ -169,8 +171,10 @@ namespace AlienDefenseMR.Editor
         {
             EnsureFolders();
             s_RussianFont = GetOrCreateRussianFontAsset();
-            s_HoloPanelSprite = GetOrCreateRoundedSprite("UI_HoloPanel.png", 128, 24, 3, new Color(1f, 1f, 1f, 1f), new Color(0.32f, 0.94f, 1f, 0.95f));
-            s_HoloButtonSprite = GetOrCreateRoundedSprite("UI_HoloButton.png", 128, 18, 2, new Color(1f, 1f, 1f, 1f), new Color(1f, 1f, 1f, 0.45f));
+            s_HoloPanelSprite = GetOrCreateRoundedSprite("UI_HoloPanel_v2.png", 160, 28, 3, new Color(0.05f, 0.09f, 0.17f, 0.92f), new Color(0.22f, 0.88f, 1f, 0.95f), true);
+            s_HoloCardSprite = GetOrCreateRoundedSprite("UI_HoloCard_v2.png", 128, 18, 2, new Color(0.09f, 0.15f, 0.25f, 0.94f), new Color(0.28f, 0.72f, 0.95f, 0.55f), false);
+            s_HoloButtonSprite = GetOrCreateRoundedSprite("UI_HoloBtn_v2.png", 128, 20, 2, new Color(1f, 1f, 1f, 1f), new Color(1f, 1f, 1f, 0.55f), false);
+            s_HoloBadgeSprite = GetOrCreateRoundedSprite("UI_HoloBadge_v2.png", 64, 14, 1, new Color(0.03f, 0.08f, 0.15f, 0.92f), new Color(0.32f, 0.92f, 1f, 0.65f), false);
 
             // 1. Materials
             Material matCore = CreateMaterial("Mat_CoreFlag", new Color(0.1f, 0.85f, 1f), true);
@@ -1060,7 +1064,7 @@ namespace AlienDefenseMR.Editor
             return canvasGo;
         }
 
-        static Sprite GetOrCreateRoundedSprite(string fileName, int size, int radius, int borderWidth, Color fillTint, Color borderColor)
+        static Sprite GetOrCreateRoundedSprite(string fileName, int size, int radius, int borderWidth, Color fillTint, Color borderColor, bool addInnerGlow)
         {
             Directory.CreateDirectory(IconDir);
             string path = $"{IconDir}/{fileName}";
@@ -1084,15 +1088,29 @@ namespace AlienDefenseMR.Editor
                         else if (dist > r - borderWidth)
                         {
                             float aa = Mathf.Clamp01(r - dist);
-                            Color bc = borderColor;
-                            bc.a *= aa;
-                            tex.SetPixel(x, y, bc);
+                            // Subtle cyan-to-violet gradient along the neon rim
+                            float t = (float)x / size;
+                            Color rim = Color.Lerp(borderColor, new Color(borderColor.r * 1.4f, borderColor.g * 0.78f, 1f, borderColor.a), t * 0.5f);
+                            rim.a *= aa;
+                            tex.SetPixel(x, y, rim);
                         }
                         else
                         {
-                            // Subtle top-to-bottom glass sheen gradient
-                            float grad = Mathf.Lerp(0.86f, 1.0f, (float)y / size);
-                            tex.SetPixel(x, y, new Color(fillTint.r * grad, fillTint.g * grad, fillTint.b * grad, fillTint.a));
+                            // Sleek top-light glass gradient + soft inner cyan edge glow
+                            float vGrad = Mathf.Lerp(0.82f, 1.12f, (float)y / size);
+                            Color c = new Color(
+                                Mathf.Clamp01(fillTint.r * vGrad),
+                                Mathf.Clamp01(fillTint.g * vGrad),
+                                Mathf.Clamp01(fillTint.b * vGrad),
+                                fillTint.a);
+
+                            if (addInnerGlow && dist > r - borderWidth - 8f)
+                            {
+                                float glow = 1f - ((r - borderWidth) - dist) / 8f;
+                                c = Color.Lerp(c, new Color(0.18f, 0.78f, 1f, fillTint.a), glow * 0.22f);
+                            }
+
+                            tex.SetPixel(x, y, c);
                         }
                     }
                 }
@@ -1111,7 +1129,7 @@ namespace AlienDefenseMR.Editor
                     importer.textureType = TextureImporterType.Sprite;
                     changed = true;
                 }
-                Vector4 border = new Vector4(radius + 2, radius + 2, radius + 2, radius + 2);
+                Vector4 border = new Vector4(radius + 3, radius + 3, radius + 3, radius + 3);
                 if (importer.spriteBorder != border)
                 {
                     importer.spriteBorder = border;
@@ -1169,14 +1187,20 @@ namespace AlienDefenseMR.Editor
 
         static void BuildMainMenuCanvas()
         {
-            var canvasGo = CreateWorldCanvas("MainMenuCanvas", new Vector3(0, 1.38f, 0.85f), new Vector2(480f, 320f));
+            var canvasGo = CreateWorldCanvas("MainMenuCanvas", new Vector3(0, 1.38f, 0.85f), new Vector2(500f, 345f));
 
-            var mainPanel = CreatePanel(canvasGo.transform, "MainPanel", new Color(0.04f, 0.08f, 0.16f, 0.86f), 28, 16f);
-            CreateLabel(mainPanel.transform, "Title", "COMMAND DESK", 38, FontStyles.Bold, new Color(0.32f, 0.95f, 1f), 48f);
-            CreateLabel(mainPanel.transform, "Sub", "MIXED REALITY DEFENSE", 16, FontStyles.Bold, new Color(0.62f, 0.82f, 0.96f), 24f);
+            var mainPanel = CreatePanel(canvasGo.transform, "MainPanel", Color.white, 32, 16f);
+            CreateLabel(mainPanel.transform, "Title", "COMMAND DESK", 42, FontStyles.Bold, new Color(0.35f, 0.96f, 1f), 50f);
+            CreateLabel(mainPanel.transform, "Sub", "MIXED REALITY DEFENSE", 15, FontStyles.Bold, new Color(0.65f, 0.84f, 0.98f), 22f);
 
-            Button btnPlay = CreateSizedButton(mainPanel.transform, "BtnPlay", "ИГРАТЬ", new Color(0.10f, 0.68f, 0.36f, 0.94f), 74f);
-            Button btnQuit = CreateSizedButton(mainPanel.transform, "BtnQuit", "ВЫХОД", new Color(0.68f, 0.18f, 0.26f, 0.90f), 62f);
+            // Sleek neon divider line
+            var div = new GameObject("Divider");
+            div.transform.SetParent(mainPanel.transform, false);
+            div.AddComponent<RectTransform>().sizeDelta = new Vector2(0, 3f);
+            div.AddComponent<Image>().color = new Color(0.25f, 0.88f, 1f, 0.55f);
+
+            Button btnPlay = CreateSizedButton(mainPanel.transform, "BtnPlay", "ИГРАТЬ", new Color(0.08f, 0.72f, 0.45f, 0.96f), 76f);
+            Button btnQuit = CreateSizedButton(mainPanel.transform, "BtnQuit", "ВЫХОД", new Color(0.18f, 0.22f, 0.32f, 0.92f), 58f);
 
             var ui = canvasGo.AddComponent<MainMenuUI>();
             var so = new SerializedObject(ui);
@@ -1202,21 +1226,38 @@ namespace AlienDefenseMR.Editor
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
 
-        static Button CreateIconCardButton(Transform parent, string name, string label, string iconFileName, Color bgColor)
+        static Button CreateIconCardButton(Transform parent, string name, string title, string priceLabel, string iconFileName, Color accentColor)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             var bg = go.AddComponent<Image>();
+            bg.color = Color.white;
+            if (s_HoloCardSprite != null)
+            {
+                bg.sprite = s_HoloCardSprite;
+                bg.type = Image.Type.Sliced;
+            }
             var btn = go.AddComponent<Button>();
-            StyleButton(btn, bg, bgColor);
+            var cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color(1.22f, 1.32f, 1.45f, 1f);
+            cb.pressedColor = new Color(0.75f, 0.95f, 1.1f, 1f);
+            cb.selectedColor = new Color(1.15f, 1.25f, 1.35f, 1f);
+            btn.colors = cb;
 
             var vlg = go.AddComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(6, 6, 6, 6);
+            vlg.padding = new RectOffset(8, 8, 6, 8);
             vlg.spacing = 4f;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
+
+            // Sleek neon accent bar along the top of the dark glass card
+            var accentBar = new GameObject("AccentBar");
+            accentBar.transform.SetParent(go.transform, false);
+            accentBar.AddComponent<Image>().color = accentColor;
+            accentBar.AddComponent<LayoutElement>().preferredHeight = 5f;
 
             Sprite sprite = !string.IsNullOrEmpty(iconFileName) ? LoadBuildingIcon(iconFileName) : null;
             if (sprite != null)
@@ -1231,47 +1272,94 @@ namespace AlienDefenseMR.Editor
                 le.flexibleHeight = 1f;
             }
 
-            var txtGo = new GameObject("Text");
+            var txtGo = new GameObject("Title");
             txtGo.transform.SetParent(go.transform, false);
             var tmp = txtGo.AddComponent<TextMeshProUGUI>();
             if (s_RussianFont != null) tmp.font = s_RussianFont;
-            tmp.text = label;
+            tmp.text = title;
             tmp.fontSize = 15;
             tmp.fontStyle = FontStyles.Bold;
             tmp.color = Color.white;
             tmp.alignment = TextAlignmentOptions.Center;
-            var txtLe = txtGo.AddComponent<LayoutElement>();
-            txtLe.preferredHeight = sprite != null ? 36f : 100f;
+            txtGo.AddComponent<LayoutElement>().preferredHeight = sprite != null ? 22f : 68f;
+
+            if (!string.IsNullOrEmpty(priceLabel))
+            {
+                var badge = new GameObject("PriceBadge");
+                badge.transform.SetParent(go.transform, false);
+                var badgeImg = badge.AddComponent<Image>();
+                badgeImg.color = Color.white;
+                if (s_HoloBadgeSprite != null)
+                {
+                    badgeImg.sprite = s_HoloBadgeSprite;
+                    badgeImg.type = Image.Type.Sliced;
+                }
+                badge.AddComponent<LayoutElement>().preferredHeight = 22f;
+
+                var pTxtGo = new GameObject("PriceText");
+                pTxtGo.transform.SetParent(badge.transform, false);
+                var pr = pTxtGo.AddComponent<RectTransform>();
+                pr.anchorMin = Vector2.zero;
+                pr.anchorMax = Vector2.one;
+                pr.offsetMin = Vector2.zero;
+                pr.offsetMax = Vector2.zero;
+                var pTmp = pTxtGo.AddComponent<TextMeshProUGUI>();
+                if (s_RussianFont != null) pTmp.font = s_RussianFont;
+                pTmp.text = priceLabel;
+                pTmp.fontSize = 13;
+                pTmp.fontStyle = FontStyles.Bold;
+                pTmp.color = accentColor;
+                pTmp.alignment = TextAlignmentOptions.Center;
+            }
 
             return btn;
         }
 
         static void BuildDefenseMenuCanvas(SurfacePlacementController placement)
         {
-            var canvasGo = CreateWorldCanvas("DefenseMenuCanvas", new Vector3(0f, 1.25f, 0.6f), new Vector2(880f, 540f));
-            var panel = CreatePanel(canvasGo.transform, "MenuPanel", new Color(0.03f, 0.14f, 0.24f, 0.78f), 18, 10f);
+            var canvasGo = CreateWorldCanvas("DefenseMenuCanvas", new Vector3(0f, 1.25f, 0.6f), new Vector2(920f, 575f));
+            var panel = CreatePanel(canvasGo.transform, "MenuPanel", Color.white, 22, 12f);
 
-            CreateLabel(panel.transform, "Title", "ГОЛОГРАММА ПОСТРОЕК", 24, FontStyles.Bold, new Color(0.32f, 0.95f, 1f), 32f);
-            TMP_Text statsText = CreateLabel(panel.transform, "StatsText", "Волна: 0/10 | Ресурсы: 150 | Ядро: 0", 18, FontStyles.Normal, Color.white, 26f);
-            TMP_Text statusText = CreateLabel(panel.transform, "StatusText", "Выберите Ядро, затем постройки и нажмите «ГОТОВО»", 16, FontStyles.Italic, new Color(1f, 0.9f, 0.45f), 24f);
+            CreateLabel(panel.transform, "Title", "ГОЛОГРАММА ПОСТРОЕК", 26, FontStyles.Bold, new Color(0.35f, 0.96f, 1f), 34f);
 
-            var row1 = CreateHorizontalRow(panel.transform, "DefenseRow1", 132f);
-            Button btnCore = CreateIconCardButton(row1.transform, "BtnCore", "Ядро\n[База]", "Icon_CoreFlag.png", new Color(0.08f, 0.42f, 0.62f, 0.88f));
-            Button btnWall = CreateIconCardButton(row1.transform, "BtnWall", "Стена\n20 рес.", null, new Color(0.14f, 0.42f, 0.65f, 0.88f));
-            Button btnMarine = CreateIconCardButton(row1.transform, "BtnMarine", "Солдат\n40 рес.", "Icon_SpaceMarine.png", new Color(0.16f, 0.38f, 0.72f, 0.88f));
-            Button btnCannon = CreateIconCardButton(row1.transform, "BtnCannon", "Пушка\n50 рес.", "Icon_CannonTurret.png", new Color(0.62f, 0.34f, 0.08f, 0.88f));
-            Button btnEngineer = CreateIconCardButton(row1.transform, "BtnEngineer", "Инженер\n55 рес.", "Icon_SpaceEngineer.png", new Color(0.12f, 0.55f, 0.35f, 0.88f));
+            // Glass stats pill bar
+            var statsBar = new GameObject("StatsBar");
+            statsBar.transform.SetParent(panel.transform, false);
+            var sbImg = statsBar.AddComponent<Image>();
+            sbImg.color = Color.white;
+            if (s_HoloBadgeSprite != null) { sbImg.sprite = s_HoloBadgeSprite; sbImg.type = Image.Type.Sliced; }
+            statsBar.GetComponent<RectTransform>().sizeDelta = new Vector2(0, 34f);
+            var statsTextGo = new GameObject("StatsText");
+            statsTextGo.transform.SetParent(statsBar.transform, false);
+            var sr = statsTextGo.AddComponent<RectTransform>();
+            sr.anchorMin = Vector2.zero; sr.anchorMax = Vector2.one; sr.offsetMin = Vector2.zero; sr.offsetMax = Vector2.zero;
+            TMP_Text statsText = statsTextGo.AddComponent<TextMeshProUGUI>();
+            if (s_RussianFont != null) statsText.font = s_RussianFont;
+            statsText.text = "Волна: 0/10  |  Ресурсы: 150  |  Ядро: 0";
+            statsText.fontSize = 18;
+            statsText.fontStyle = FontStyles.Bold;
+            statsText.color = Color.white;
+            statsText.alignment = TextAlignmentOptions.Center;
 
-            var row2 = CreateHorizontalRow(panel.transform, "DefenseRow2", 132f);
-            Button btnCryo = CreateIconCardButton(row2.transform, "BtnCryo", "Крио\n65 рес.", "Icon_CryoTower.png", new Color(0.1f, 0.48f, 0.72f, 0.88f));
-            Button btnSniper = CreateIconCardButton(row2.transform, "BtnSniper", "Снайпер\n75 рес.", "Icon_SniperTrooper.png", new Color(0.22f, 0.32f, 0.52f, 0.88f));
-            Button btnLaser = CreateIconCardButton(row2.transform, "BtnLaser", "Лазер\n80 рес.", "Icon_LaserTower.png", new Color(0.65f, 0.12f, 0.28f, 0.88f));
-            Button btnRocket = CreateIconCardButton(row2.transform, "BtnRocket", "Ракетница\n95 рес.", "Icon_RocketLauncher.png", new Color(0.35f, 0.46f, 0.16f, 0.88f));
-            Button btnCombat = CreateIconCardButton(row2.transform, "BtnCombat", "Скрыть\nменю", null, new Color(0.18f, 0.24f, 0.34f, 0.88f));
+            TMP_Text statusText = CreateLabel(panel.transform, "StatusText", "Выберите Ядро, расставьте защиту на стол и нажмите «ГОТОВО»", 16, FontStyles.Italic, new Color(0.75f, 0.92f, 1f), 22f);
+
+            var row1 = CreateHorizontalRow(panel.transform, "DefenseRow1", 148f);
+            Button btnCore = CreateIconCardButton(row1.transform, "BtnCore", "Ядро", "БАЗА", "Icon_CoreFlag.png", new Color(0.25f, 0.92f, 1f));
+            Button btnWall = CreateIconCardButton(row1.transform, "BtnWall", "Стена", "20 рес.", null, new Color(0.35f, 0.78f, 1f));
+            Button btnMarine = CreateIconCardButton(row1.transform, "BtnMarine", "Солдат", "40 рес.", "Icon_SpaceMarine.png", new Color(0.38f, 0.72f, 1f));
+            Button btnCannon = CreateIconCardButton(row1.transform, "BtnCannon", "Пушка", "50 рес.", "Icon_CannonTurret.png", new Color(1f, 0.68f, 0.22f));
+            Button btnEngineer = CreateIconCardButton(row1.transform, "BtnEngineer", "Инженер", "55 рес.", "Icon_SpaceEngineer.png", new Color(0.25f, 0.95f, 0.55f));
+
+            var row2 = CreateHorizontalRow(panel.transform, "DefenseRow2", 148f);
+            Button btnCryo = CreateIconCardButton(row2.transform, "BtnCryo", "Крио", "65 рес.", "Icon_CryoTower.png", new Color(0.35f, 0.9f, 1f));
+            Button btnSniper = CreateIconCardButton(row2.transform, "BtnSniper", "Снайпер", "75 рес.", "Icon_SniperTrooper.png", new Color(0.72f, 0.55f, 1f));
+            Button btnLaser = CreateIconCardButton(row2.transform, "BtnLaser", "Лазер", "80 рес.", "Icon_LaserTower.png", new Color(1f, 0.3f, 0.45f));
+            Button btnRocket = CreateIconCardButton(row2.transform, "BtnRocket", "Ракетница", "95 рес.", "Icon_RocketLauncher.png", new Color(1f, 0.5f, 0.2f));
+            Button btnCombat = CreateIconCardButton(row2.transform, "BtnCombat", "Скрыть", "ЗАКРЫТЬ", null, new Color(0.65f, 0.75f, 0.88f));
 
             var row3 = CreateHorizontalRow(panel.transform, "ActionRow", 66f);
-            Button btnStart = CreateButton(row3.transform, "BtnReady", "ГОТОВО (ЗАПУСТИТЬ ИГРУ)", new Color(0.10f, 0.72f, 0.32f, 0.95f));
-            Button btnRestart = CreateButton(row3.transform, "BtnRestart", "Сбросить", new Color(0.62f, 0.18f, 0.22f, 0.92f));
+            Button btnStart = CreateButton(row3.transform, "BtnReady", "ГОТОВО — ЗАПУСТИТЬ ИГРУ", new Color(0.08f, 0.74f, 0.42f, 0.96f));
+            Button btnRestart = CreateButton(row3.transform, "BtnRestart", "Сбросить", new Color(0.22f, 0.25f, 0.35f, 0.92f));
 
             var menuUI = canvasGo.AddComponent<DefenseMenuUI>();
             var soMenu = new SerializedObject(menuUI);
