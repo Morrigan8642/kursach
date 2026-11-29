@@ -209,7 +209,7 @@ SphereCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Radius: 0.095
+  m_Radius: 0.16
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!54 &7758634248078997340
 Rigidbody:
@@ -260,7 +260,7 @@ MonoBehaviour:
   scoreReward: 35
   bodyRenderer: {fileID: 7565970862522812084}
   healthBarFill: {fileID: 7702146598127275576}
-  hoverHeightOffset: 0.28
+  hoverHeightOffset: 0.24
   bobAmplitude: 0.05
   bobFrequency: 2.6
   weaveAmplitude: 0.14

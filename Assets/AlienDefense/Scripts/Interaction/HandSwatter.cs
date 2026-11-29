@@ -19,12 +19,12 @@ namespace AlienDefenseMR
     public class HandSwatter : MonoBehaviour
     {
         [Header("Combat Tuning")]
-        [SerializeField] float hitRadius = 0.115f;
-        [SerializeField] float minSwingSpeed = 0.35f;
-        [SerializeField] float baseHitDamage = 25f;
-        [SerializeField] float speedDamageMultiplier = 22f;
-        [SerializeField] float maxHitDamage = 110f;
-        [SerializeField] float sameEnemyHitCooldown = 0.35f;
+        [SerializeField] float hitRadius = 0.24f;
+        [SerializeField] float minSwingSpeed = 0.03f;
+        [SerializeField] float baseHitDamage = 45f;
+        [SerializeField] float speedDamageMultiplier = 28f;
+        [SerializeField] float maxHitDamage = 140f;
+        [SerializeField] float sameEnemyHitCooldown = 0.30f;
         [SerializeField] bool enableEditorRightClickHit = true;
 
         [Header("Optional Transforms (auto-detected if empty)")]
@@ -38,18 +38,26 @@ namespace AlienDefenseMR
         bool hasPrevRight;
         bool wasTrackingLostWarned;
 
-        readonly Collider[] overlapBuffer = new Collider[16];
+        readonly Collider[] overlapBuffer = new Collider[24];
+        readonly List<Vector3> leftSamplePoints = new(4);
+        readonly List<Vector3> rightSamplePoints = new(4);
         readonly Dictionary<int, float> enemyHitCooldowns = new();
         XRHandSubsystem handSubsystem;
         AudioSource audioSource;
         AudioClip punchClip;
+        float nextTransformScanTime;
 
         void Start()
         {
             if (xrOriginTransform == null)
             {
                 var origin = FindAnyObjectByType<Unity.XR.CoreUtils.XROrigin>();
-                if (origin != null) xrOriginTransform = origin.transform;
+                if (origin != null)
+                {
+                    xrOriginTransform = origin.CameraFloorOffsetObject != null
+                        ? origin.CameraFloorOffsetObject.transform
+                        : origin.transform;
+                }
             }
 
             audioSource = gameObject.AddComponent<AudioSource>();
@@ -66,17 +74,28 @@ namespace AlienDefenseMR
             if (handSubsystem == null || !handSubsystem.running)
                 TryGetHandSubsystem();
 
-            bool leftTracked = TryGetHandWorldPosition(true, out Vector3 leftPos);
-            bool rightTracked = TryGetHandWorldPosition(false, out Vector3 rightPos);
+            if (Time.time >= nextTransformScanTime)
+            {
+                nextTransformScanTime = Time.time + 1.5f;
+                AutoFindHandTransforms();
+            }
+
+            leftSamplePoints.Clear();
+            rightSamplePoints.Clear();
+
+            bool leftTracked = CollectHandWorldPoints(true, leftSamplePoints);
+            bool rightTracked = CollectHandWorldPoints(false, rightSamplePoints);
 
             CheckTrackingWarning(leftTracked || rightTracked);
 
             if (leftTracked)
             {
+                Vector3 leftPos = leftSamplePoints[0];
                 Vector3 vel = hasPrevLeft ? (leftPos - prevLeftPos) / Mathf.Max(0.001f, Time.deltaTime) : Vector3.zero;
                 prevLeftPos = leftPos;
                 hasPrevLeft = true;
-                CheckHitAt(leftPos, vel, true);
+                for (int i = 0; i < leftSamplePoints.Count; i++)
+                    CheckHitAt(leftSamplePoints[i], vel, true);
             }
             else
             {
@@ -85,10 +104,12 @@ namespace AlienDefenseMR
 
             if (rightTracked)
             {
+                Vector3 rightPos = rightSamplePoints[0];
                 Vector3 vel = hasPrevRight ? (rightPos - prevRightPos) / Mathf.Max(0.001f, Time.deltaTime) : Vector3.zero;
                 prevRightPos = rightPos;
                 hasPrevRight = true;
-                CheckHitAt(rightPos, vel, false);
+                for (int i = 0; i < rightSamplePoints.Count; i++)
+                    CheckHitAt(rightSamplePoints[i], vel, false);
             }
             else
             {
@@ -105,9 +126,8 @@ namespace AlienDefenseMR
         void CheckHitAt(Vector3 worldPos, Vector3 velocity, bool isLeft)
         {
             float speed = velocity.magnitude;
-            if (speed < minSwingSpeed) return;
 
-            int hits = Physics.OverlapSphereNonAlloc(worldPos, hitRadius, overlapBuffer);
+            int hits = Physics.OverlapSphereNonAlloc(worldPos, hitRadius, overlapBuffer, ~0, QueryTriggerInteraction.Collide);
             float now = Time.time;
 
             for (int i = 0; i < hits; i++)
@@ -118,6 +138,10 @@ namespace AlienDefenseMR
                 var enemy = col.GetComponentInParent<EnemyBase>();
                 if (enemy == null || enemy.IsDead) continue;
 
+                // Flying saucers can be swatted on any touch/slap; ground aliens require slight swing
+                if (enemy.Kind != EnemyKind.FlyingSaucer && speed < minSwingSpeed)
+                    continue;
+
                 int id = enemy.GetInstanceID();
                 if (enemyHitCooldowns.TryGetValue(id, out float nextAllowedTime) && now < nextAllowedTime)
                     continue;
@@ -125,11 +149,15 @@ namespace AlienDefenseMR
                 enemyHitCooldowns[id] = now + sameEnemyHitCooldown;
 
                 float damage = Mathf.Clamp(baseHitDamage + speed * speedDamageMultiplier, baseHitDamage, maxHitDamage);
-                // Flying saucers take extra swat damage so a clean slap knocks them out!
+                // Flying saucers take extra swat damage so a clean slap knocks them out immediately!
                 if (enemy.Kind == EnemyKind.FlyingSaucer)
-                    damage = Mathf.Max(damage, 90f);
+                    damage = Mathf.Max(damage, 120f);
 
-                enemy.OnHandHit(velocity, damage);
+                Vector3 hitVel = speed > 0.15f
+                    ? velocity
+                    : (enemy.transform.position - worldPos).normalized * 2.5f + Vector3.up * 0.8f;
+
+                enemy.OnHandHit(hitVel, damage);
                 PlayHitFeedback(enemy.transform.position, isLeft);
             }
         }
@@ -209,33 +237,53 @@ namespace AlienDefenseMR
             }
         }
 
-        bool TryGetHandWorldPosition(bool isLeft, out Vector3 worldPos)
+        bool CollectHandWorldPoints(bool isLeft, List<Vector3> points)
         {
+            // 1) XR Hand Tracking (Palm + IndexTip + MiddleTip)
             if (handSubsystem != null && handSubsystem.running)
             {
                 XRHand hand = isLeft ? handSubsystem.leftHand : handSubsystem.rightHand;
                 if (hand.isTracked)
                 {
-                    var palm = hand.GetJoint(XRHandJointID.Palm);
-                    if (palm.TryGetPose(out Pose palmPose))
-                    {
-                        worldPos = xrOriginTransform != null
-                            ? xrOriginTransform.TransformPoint(palmPose.position)
-                            : palmPose.position;
-                        return true;
-                    }
+                    AddJointWorldPoint(hand, XRHandJointID.Palm, points);
+                    AddJointWorldPoint(hand, XRHandJointID.IndexTip, points);
+                    AddJointWorldPoint(hand, XRHandJointID.MiddleTip, points);
                 }
             }
 
+            // 2) XR Controller devicePosition directly via XRNode (works even if controller GameObjects have custom names!)
+            XRInputDevice device = InputDevices.GetDeviceAtXRNode(isLeft ? XRNode.LeftHand : XRNode.RightHand);
+            if (device.isValid && device.TryGetFeatureValue(UnityEngine.XR.CommonUsages.devicePosition, out Vector3 localPos))
+            {
+                if (localPos.sqrMagnitude > 0.0001f)
+                {
+                    Vector3 worldPos = xrOriginTransform != null
+                        ? xrOriginTransform.TransformPoint(localPos)
+                        : localPos;
+                    points.Add(worldPos);
+                }
+            }
+
+            // 3) Fallback active controller/hand Transform in scene hierarchy
             Transform t = isLeft ? leftHandTransform : rightHandTransform;
             if (t != null && t.gameObject.activeInHierarchy)
             {
-                worldPos = t.position;
-                return true;
+                points.Add(t.position);
             }
 
-            worldPos = Vector3.zero;
-            return false;
+            return points.Count > 0;
+        }
+
+        void AddJointWorldPoint(XRHand hand, XRHandJointID jointId, List<Vector3> points)
+        {
+            var joint = hand.GetJoint(jointId);
+            if (joint.TryGetPose(out Pose pose))
+            {
+                Vector3 worldPos = xrOriginTransform != null
+                    ? xrOriginTransform.TransformPoint(pose.position)
+                    : pose.position;
+                points.Add(worldPos);
+            }
         }
 
         void TriggerHaptics(bool isLeft)
@@ -275,15 +323,24 @@ namespace AlienDefenseMR
 
         void AutoFindHandTransforms()
         {
-            if (leftHandTransform != null && rightHandTransform != null) return;
+            bool needLeft = leftHandTransform == null || !leftHandTransform.gameObject.activeInHierarchy;
+            bool needRight = rightHandTransform == null || !rightHandTransform.gameObject.activeInHierarchy;
+            if (!needLeft && !needRight) return;
 
             foreach (var t in FindObjectsByType<Transform>(FindObjectsSortMode.None))
             {
+                if (!t.gameObject.activeInHierarchy) continue;
                 string n = t.name.ToLowerInvariant();
-                if (leftHandTransform == null && (n.Contains("left controller") || n == "leftcontroller" || n.Contains("left hand")))
+                if (needLeft && (n.Contains("left controller") || n == "leftcontroller" || n.Contains("left hand")))
+                {
                     leftHandTransform = t;
-                if (rightHandTransform == null && (n.Contains("right controller") || n == "rightcontroller" || n.Contains("right hand")))
+                    needLeft = false;
+                }
+                if (needRight && (n.Contains("right controller") || n == "rightcontroller" || n.Contains("right hand")))
+                {
                     rightHandTransform = t;
+                    needRight = false;
+                }
             }
         }
     }

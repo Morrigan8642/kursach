@@ -831,7 +831,7 @@ namespace AlienDefenseMR.Editor
             var hpFill = CreateHealthBar(root.transform, targetHeight * 0.65f + 0.025f, 0.095f, matHp);
 
             var col = root.AddComponent<SphereCollider>();
-            col.radius = Mathf.Max(0.095f, targetHeight * 0.95f);
+            col.radius = Mathf.Max(0.16f, targetHeight * 1.45f);
 
             var rb = root.AddComponent<Rigidbody>();
             rb.useGravity = false;
@@ -863,38 +863,39 @@ namespace AlienDefenseMR.Editor
 
             if (kind == PortalKind.Surface)
             {
-                GameObject model = TryAttachNormalizedModel(ring.transform, modelFileName, 0.045f, ref attached);
-                if (model == null)
+                GameObject model = TryAttachNormalizedModel(ring.transform, modelFileName, 0.06f, ref attached);
+                if (model != null)
+                {
+                    AttachGLBAnimations(root, modelFileName);
+                }
+                else
                 {
                     CreatePrimitiveChild(ring.transform, "Rim", PrimitiveType.Cylinder,
                         Vector3.zero, new Vector3(0.18f, 0.008f, 0.18f), matRim, false);
+                    var vortex = CreatePrimitiveChild(ring.transform, "VortexCore", PrimitiveType.Cylinder,
+                        new Vector3(0, 0.016f, 0), new Vector3(0.12f, 0.004f, 0.12f), matGlow, false);
+                    vortexTransform = vortex.transform;
                 }
-
-                // Animated glowing swirling vortex core inside the warp pad
-                var vortex = CreatePrimitiveChild(ring.transform, "VortexCore", PrimitiveType.Cylinder,
-                    new Vector3(0, 0.016f, 0), new Vector3(0.12f, 0.004f, 0.12f), matGlow, false);
-                vortexTransform = vortex.transform;
             }
             else
             {
-                GameObject model = TryAttachNormalizedModel(ring.transform, modelFileName, 0.38f, ref attached);
+                GameObject model = TryAttachNormalizedModel(ring.transform, modelFileName, 0.40f, ref attached);
                 if (model != null)
                 {
                     // Center stargate vertically so it mounts flush on the wall center
-                    model.transform.localPosition -= new Vector3(0f, 0.19f, 0f);
+                    model.transform.localPosition -= new Vector3(0f, 0.20f, 0f);
+                    AttachGLBAnimations(root, modelFileName);
                 }
                 else
                 {
                     var rim = CreatePrimitiveChild(ring.transform, "Rim", PrimitiveType.Cylinder,
                         Vector3.zero, new Vector3(0.34f, 0.015f, 0.34f), matRim, false);
                     rim.transform.localRotation = Quaternion.Euler(90f, 0, 0);
+                    var vortex = CreatePrimitiveChild(ring.transform, "VortexCore", PrimitiveType.Cylinder,
+                        new Vector3(0, 0, 0.01f), new Vector3(0.25f, 0.006f, 0.25f), matGlow, false);
+                    vortex.transform.localRotation = Quaternion.Euler(90f, 0, 0);
+                    vortexTransform = vortex.transform;
                 }
-
-                // Animated glowing energy vortex inside the Stargate ring
-                var vortex = CreatePrimitiveChild(ring.transform, "VortexCore", PrimitiveType.Cylinder,
-                    new Vector3(0, 0, 0.01f), new Vector3(0.25f, 0.006f, 0.25f), matGlow, false);
-                vortex.transform.localRotation = Quaternion.Euler(90f, 0, 0);
-                vortexTransform = vortex.transform;
             }
 
             var spawnPoint = new GameObject("SpawnPoint");

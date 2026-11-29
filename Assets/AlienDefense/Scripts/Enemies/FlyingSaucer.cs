@@ -10,7 +10,7 @@ namespace AlienDefenseMR
     public class FlyingSaucer : EnemyBase
     {
         [Header("Flight Settings")]
-        [SerializeField] float hoverHeightOffset = 0.28f;
+        [SerializeField] float hoverHeightOffset = 0.24f;
         [SerializeField] float bobAmplitude = 0.05f;
         [SerializeField] float bobFrequency = 2.6f;
         [SerializeField] float weaveAmplitude = 0.14f;

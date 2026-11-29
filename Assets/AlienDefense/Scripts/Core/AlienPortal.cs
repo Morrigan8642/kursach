@@ -61,16 +61,11 @@ namespace AlienDefenseMR
             float breath = 1f + Mathf.Sin(Time.time * 3.8f) * pulseAmplitude + spawnPulse * 0.18f;
             transform.localScale = targetScale * (eased * breath);
 
-            // Spin the energy vortex inside the portal continuously
+            // Spin fallback vortex only if no embedded GLB animation is present
             if (vortexVisual != null)
             {
                 Vector3 spinAxis = portalKind == PortalKind.Surface ? Vector3.up : Vector3.forward;
                 vortexVisual.Rotate(spinAxis, (spinSpeed + spawnPulse * 240f) * Time.deltaTime, Space.Self);
-            }
-            else if (ringVisual != null)
-            {
-                Vector3 spinAxis = portalKind == PortalKind.Surface ? Vector3.up : Vector3.forward;
-                ringVisual.Rotate(spinAxis, spinSpeed * 0.35f * Time.deltaTime, Space.Self);
             }
         }
 
