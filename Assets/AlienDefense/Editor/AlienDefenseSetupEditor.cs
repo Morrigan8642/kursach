@@ -2,6 +2,8 @@
 using System.IO;
 using TMPro;
 using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -26,10 +28,144 @@ namespace AlienDefenseMR.Editor
         const string SceneDir = RootDir + "/Scenes";
         const string ScenePath = SceneDir + "/AlienDefenseMR.unity";
 
+        static TMP_FontAsset s_RussianFont;
+
+        public static void BatchBuildWindowsExe()
+        {
+            string outDir = Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.Desktop), "трояны майнеры", "CommandDesk_PC");
+            Directory.CreateDirectory(outDir);
+            string exePath = Path.Combine(outDir, "CommandDesk.exe");
+
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+
+            var opts = new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = exePath,
+                target = BuildTarget.StandaloneWindows64,
+                options = BuildOptions.None
+            };
+
+            BuildReport report = BuildPipeline.BuildPlayer(opts);
+            Debug.Log($"[BatchBuildWindowsExe] Result: {report.summary.result}, Errors: {report.summary.totalErrors}, Path: {exePath}");
+            if (report.summary.result != BuildResult.Succeeded)
+                EditorApplication.Exit(1);
+        }
+
+        public static void BatchBuildQuest3Apk()
+        {
+            // Rebuild scene silently first so latest scripts/prefabs/MRPassthroughBootstrap are included
+            BuildAllSilent();
+
+            string outDir = Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.Desktop), "трояны майнеры");
+            Directory.CreateDirectory(outDir);
+            string finalApkPath = Path.Combine(outDir, "CommandDesk_Quest3.apk");
+
+            // Build to a pure-ASCII path first so Android Gradle/NDK never rejects Cyrillic folders
+            string asciiTempApk = Path.Combine(Path.GetTempPath(), "CommandDesk_Quest3.apk");
+
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+
+            var opts = new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = asciiTempApk,
+                target = BuildTarget.Android,
+                options = BuildOptions.None
+            };
+
+            BuildReport report = BuildPipeline.BuildPlayer(opts);
+            Debug.Log($"[BatchBuildQuest3Apk] Result: {report.summary.result}, Errors: {report.summary.totalErrors}");
+            if (report.summary.result != BuildResult.Succeeded)
+            {
+                EditorApplication.Exit(1);
+                return;
+            }
+
+            File.Copy(asciiTempApk, finalApkPath, true);
+            Debug.Log($"[BatchBuildQuest3Apk] Copied APK to: {finalApkPath}");
+        }
+
+        [MenuItem("Tools/Alien Defense MR/Build Quest 3 APK (Desktop\\трояны майнеры)")]
+        public static void BuildQuest3Apk()
+        {
+            string outDir = Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.Desktop), "трояны майнеры");
+            Directory.CreateDirectory(outDir);
+            string apkPath = Path.Combine(outDir, "CommandDesk_Quest3.apk");
+
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+
+            var opts = new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = apkPath,
+                target = BuildTarget.Android,
+                options = BuildOptions.None
+            };
+
+            BuildReport report = BuildPipeline.BuildPlayer(opts);
+            if (report.summary.result == BuildResult.Succeeded)
+            {
+                EditorUtility.DisplayDialog("APK готов!", $"Сборка для Meta Quest 3 готова:\n{apkPath}", "Отлично");
+                EditorUtility.RevealInFinder(apkPath);
+            }
+            else
+            {
+                EditorUtility.DisplayDialog("Ошибка сборки APK", $"Статус: {report.summary.result}. Подробности в Console.", "ОК");
+            }
+        }
+
+        [MenuItem("Tools/Alien Defense MR/Build Windows EXE (Desktop\\трояны майнеры)")]
+        public static void BuildWindowsExe()
+        {
+            string outDir = Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.Desktop), "трояны майнеры", "CommandDesk_PC");
+            Directory.CreateDirectory(outDir);
+            string exePath = Path.Combine(outDir, "CommandDesk.exe");
+
+            // Use Mono on Windows so Visual Studio C++ IL2CPP toolchain is not required
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+
+            var opts = new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = exePath,
+                target = BuildTarget.StandaloneWindows64,
+                options = BuildOptions.None
+            };
+
+            BuildReport report = BuildPipeline.BuildPlayer(opts);
+            if (report.summary.result == BuildResult.Succeeded)
+            {
+                EditorUtility.DisplayDialog("Windows билд готов!", $"Сборка для ПК готова:\n{exePath}", "Отлично");
+                EditorUtility.RevealInFinder(exePath);
+            }
+            else
+            {
+                EditorUtility.DisplayDialog("Ошибка сборки EXE", $"Статус: {report.summary.result}. Подробности в Console.", "ОК");
+            }
+        }
+
         [MenuItem("Tools/Alien Defense MR/Build Prefabs && Setup Scene")]
         public static void BuildAll()
         {
+            int attachedModels = BuildAllSilent();
+
+            EditorUtility.DisplayDialog(
+                "Command Desk / Alien Defense MR — Готово!",
+                $"Все префабы и сцена AlienDefenseMR.unity успешно собраны!\n" +
+                $"Подключено 3D-моделей из Meshy: {attachedModels} из 6.\n\n" +
+                "• Нажмите Play -> откроется главное меню\n" +
+                "• В меню доступны: Стена (20), Солдат (40), Пушка (50), Крио (65), Лазер (80), Ракетница (95)\n" +
+                "• ПКМ (в редакторе) или удар рукой (в шлеме) — бить врагов и тарелки!",
+                "Отлично");
+        }
+
+        public static int BuildAllSilent()
+        {
             EnsureFolders();
+            s_RussianFont = GetOrCreateRussianFontAsset();
 
             // 1. Materials
             Material matCore = CreateMaterial("Mat_CoreFlag", new Color(0.1f, 0.85f, 1f), true);
@@ -89,14 +225,7 @@ namespace AlienDefenseMR.Editor
                 matGhostValid, matGhostInvalid, matTable);
 
             Debug.Log($"[CommandDesk] Prefabs and Scene generated at {ScenePath}. Attached 3D models: {attachedModels}");
-            EditorUtility.DisplayDialog(
-                "Command Desk / Alien Defense MR — Готово!",
-                $"Все префабы и сцена AlienDefenseMR.unity успешно собраны!\n" +
-                $"Подключено 3D-моделей из Meshy: {attachedModels} из 6.\n\n" +
-                "• Нажмите Play -> откроется главное меню\n" +
-                "• В меню доступны: Стена (20), Солдат (40), Пушка (50), Крио (65), Лазер (80), Ракетница (95)\n" +
-                "• ПКМ (в редакторе) или удар рукой (в шлеме) — бить врагов и тарелки!",
-                "Отлично");
+            return attachedModels;
         }
 
         static void EnsureFolders()
@@ -709,6 +838,7 @@ namespace AlienDefenseMR.Editor
             table.AddComponent<EditorOnlyTable>();
 
             var gameRoot = new GameObject("CommandDeskGame");
+            gameRoot.AddComponent<MRPassthroughBootstrap>();
             var gm = gameRoot.AddComponent<GameManager>();
             var pm = gameRoot.AddComponent<PortalManager>();
             var wm = gameRoot.AddComponent<WaveManager>();
@@ -919,12 +1049,44 @@ namespace AlienDefenseMR.Editor
             return row;
         }
 
+        static TMP_FontAsset GetOrCreateRussianFontAsset()
+        {
+            string fontAssetPath = $"{MatDir}/InterRussian_SDF.asset";
+            var existing = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(fontAssetPath);
+            if (existing != null) return existing;
+
+            var ttf = AssetDatabase.LoadAssetAtPath<Font>("Assets/MRTemplateAssets/Fonts/Inter/Inter-Regular.ttf");
+            if (ttf == null) return null;
+
+            var fontAsset = TMP_FontAsset.CreateFontAsset(ttf);
+            if (fontAsset == null) return null;
+
+            fontAsset.atlasPopulationMode = AtlasPopulationMode.Dynamic;
+            fontAsset.isMultiAtlasTexturesEnabled = true;
+
+            AssetDatabase.CreateAsset(fontAsset, fontAssetPath);
+            if (fontAsset.atlasTexture != null)
+            {
+                fontAsset.atlasTexture.name = "InterRussian_SDF Atlas";
+                AssetDatabase.AddObjectToAsset(fontAsset.atlasTexture, fontAsset);
+            }
+            if (fontAsset.material != null)
+            {
+                fontAsset.material.name = "InterRussian_SDF Material";
+                AssetDatabase.AddObjectToAsset(fontAsset.material, fontAsset);
+            }
+
+            AssetDatabase.SaveAssets();
+            return fontAsset;
+        }
+
         static TMP_Text CreateLabel(Transform parent, string name, string text, float fontSize, FontStyles style, Color color, float height)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             go.AddComponent<RectTransform>().sizeDelta = new Vector2(0, height);
             var tmp = go.AddComponent<TextMeshProUGUI>();
+            if (s_RussianFont != null) tmp.font = s_RussianFont;
             tmp.text = text;
             tmp.fontSize = fontSize;
             tmp.fontStyle = style;
@@ -956,6 +1118,7 @@ namespace AlienDefenseMR.Editor
             txtRect.offsetMax = new Vector2(-6, -4);
 
             var tmp = txtGo.AddComponent<TextMeshProUGUI>();
+            if (s_RussianFont != null) tmp.font = s_RussianFont;
             tmp.text = label;
             tmp.fontSize = 17;
             tmp.fontStyle = FontStyles.Bold;

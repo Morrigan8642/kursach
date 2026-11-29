@@ -6,14 +6,16 @@ using UnityEngine.XR;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
 using UnityEngine.XR.Hands;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
 using XRInputDevice = UnityEngine.XR.InputDevice;
 using XRCommonUsages = UnityEngine.XR.CommonUsages;
 
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Handles aiming at horizontal surfaces (ARPlanes or table colliders), showing a preview ghost,
-    /// and placing the Core Flag or Defense Turrets via XR Controller Trigger, Hand Pinch, or Mouse Click.
+    /// Handles aiming at horizontal surfaces (real ARPlanes from Space Setup, table colliders,
+    /// OR a smart virtual tabletop fallback at waist height if the room hasn't been scanned yet),
+    /// showing a green/red ghost preview, and placing Core Flag or Defenses via XR Trigger, Hand Pinch, or Mouse Click.
     /// </summary>
     public class SurfacePlacementController : MonoBehaviour
     {
@@ -29,6 +31,7 @@ namespace AlienDefenseMR
         [Header("Placement Rules")]
         [SerializeField] float minSpacingBetweenObjects = 0.11f;
         [SerializeField] float maxPlacementDistance = 4.5f;
+        [SerializeField] float fallbackTableOffsetBelowHead = 0.48f;
         [SerializeField] LayerMask placementLayerMask = ~0;
 
         [Header("References")]
@@ -36,7 +39,7 @@ namespace AlienDefenseMR
         [SerializeField] Transform rightAimTransform;
         [SerializeField] Transform xrOriginTransform;
 
-        public PlacementItemType SelectedItem { get; private set; } = PlacementItemType.CoreFlag;
+        public PlacementItemType SelectedItem { get; private set; } = PlacementItemType.None;
 
         GameObject ghostInstance;
         Renderer[] ghostRenderers;
@@ -45,26 +48,28 @@ namespace AlienDefenseMR
 
         bool prevTriggerPressed;
         bool prevPinchPressed;
+        float aimSearchTimer;
+        float ignorePlaceUntilTime;
         XRHandSubsystem handSubsystem;
 
         void Start()
         {
-            if (arRaycastManager == null)
-                arRaycastManager = FindAnyObjectByType<ARRaycastManager>();
-
             if (xrOriginTransform == null)
             {
                 var origin = FindAnyObjectByType<Unity.XR.CoreUtils.XROrigin>();
                 if (origin != null) xrOriginTransform = origin.transform;
             }
 
-            AutoFindAimTransform();
             CreateGhost();
             TryGetHandSubsystem();
+            AutoFindAimTransform();
         }
 
         void Update()
         {
+            if (arRaycastManager == null)
+                arRaycastManager = FindAnyObjectByType<ARRaycastManager>();
+
             if (SelectedItem == PlacementItemType.None)
             {
                 SetGhostVisible(false);
@@ -74,13 +79,21 @@ namespace AlienDefenseMR
             if (handSubsystem == null || !handSubsystem.running)
                 TryGetHandSubsystem();
 
+            // Periodically refresh aim transform in case player switches between Controllers and Hands
+            aimSearchTimer -= Time.deltaTime;
+            if (aimSearchTimer <= 0f || rightAimTransform == null || !rightAimTransform.gameObject.activeInHierarchy)
+            {
+                AutoFindAimTransform();
+                aimSearchTimer = 1.0f;
+            }
+
             bool hasHit = TryGetSurfaceHit(out Vector3 hitPos, out Vector3 hitNormal, out Bounds? surfaceBounds);
             bool valid = hasHit && IsPlacementValid(hitPos, hitNormal);
 
             if (hasHit && ghostInstance != null)
             {
                 SetGhostVisible(true);
-                ghostInstance.transform.position = hitPos + Vector3.up * 0.005f;
+                ghostInstance.transform.position = hitPos + Vector3.up * 0.006f;
                 ghostInstance.transform.rotation = Quaternion.identity;
                 ApplyGhostMaterial(valid);
             }
@@ -98,6 +111,7 @@ namespace AlienDefenseMR
         public void SelectItem(PlacementItemType itemType)
         {
             SelectedItem = itemType;
+            ignorePlaceUntilTime = Time.time + 0.3f;
             if (itemType == PlacementItemType.CoreFlag)
                 placedPositions.Clear();
         }
@@ -130,7 +144,7 @@ namespace AlienDefenseMR
 
             if (!GameManager.Instance.SpendEnergy(cfg.cost))
             {
-                GameManager.Instance.Notify($"Недостаточно энергии! Нужно {cfg.cost}.");
+                GameManager.Instance.Notify($"Недостаточно ресурсов! Нужно {cfg.cost}.");
                 return;
             }
 
@@ -141,7 +155,6 @@ namespace AlienDefenseMR
 
         bool IsPlacementValid(Vector3 pos, Vector3 normal)
         {
-            // Must be roughly horizontal surface (table / floor)
             if (Vector3.Dot(normal.normalized, Vector3.up) < 0.8f)
                 return false;
 
@@ -177,8 +190,9 @@ namespace AlienDefenseMR
 
             Ray aimRay = GetAimRay();
 
-            // 1. Try AR Foundation Raycast against detected horizontal planes (Quest 3 Scene Understanding / XR Simulation)
-            if (arRaycastManager != null && arRaycastManager.Raycast(aimRay, arHits, TrackableType.PlaneWithinPolygon))
+            // 1. Real AR Foundation Planes (Quest 3 Space Setup tables / floors)
+            if (arRaycastManager != null && arRaycastManager.enabled &&
+                arRaycastManager.Raycast(aimRay, arHits, TrackableType.PlaneWithinPolygon))
             {
                 foreach (var hit in arHits)
                 {
@@ -193,19 +207,14 @@ namespace AlienDefenseMR
                 }
             }
 
-            // 2. Fallback: Physics Raycast against any horizontal collider (e.g. DemoTable or ARPlane mesh collider)
+            // 2. Physics Raycast against any horizontal collider (ARPlane mesh collider or EditorTestTable)
             if (Physics.Raycast(aimRay, out RaycastHit physHit, maxPlacementDistance, placementLayerMask))
             {
-                // Ignore enemies, turrets, walls, core
-                if (physHit.collider.GetComponentInParent<EnemyBase>() != null ||
-                    physHit.collider.GetComponentInParent<TurretBase>() != null ||
-                    physHit.collider.GetComponentInParent<DefenseWall>() != null ||
-                    physHit.collider.GetComponentInParent<CoreFlag>() != null)
-                {
-                    return false;
-                }
-
-                if (Vector3.Dot(physHit.normal, Vector3.up) >= 0.8f)
+                if (physHit.collider.GetComponentInParent<EnemyBase>() == null &&
+                    physHit.collider.GetComponentInParent<TurretBase>() == null &&
+                    physHit.collider.GetComponentInParent<DefenseWall>() == null &&
+                    physHit.collider.GetComponentInParent<CoreFlag>() == null &&
+                    Vector3.Dot(physHit.normal, Vector3.up) >= 0.8f)
                 {
                     hitPos = physHit.point;
                     hitNormal = physHit.normal;
@@ -214,21 +223,61 @@ namespace AlienDefenseMR
                 }
             }
 
+            // 3. Smart Fallback Virtual Tabletop (so placing ALWAYS works on Quest 3 even if room wasn't scanned!)
+            float virtualY = GetFallbackTableY();
+            Plane virtualTable = new Plane(Vector3.up, new Vector3(0f, virtualY, 0f));
+            if (virtualTable.Raycast(aimRay, out float enter) && enter > 0.25f && enter <= maxPlacementDistance)
+            {
+                Vector3 pt = aimRay.GetPoint(enter);
+                hitPos = pt;
+                hitNormal = Vector3.up;
+                surfaceBounds = new Bounds(pt, new Vector3(1.3f, 0.05f, 1.0f));
+                return true;
+            }
+
             return false;
+        }
+
+        float GetFallbackTableY()
+        {
+            if (GameManager.Instance != null && GameManager.Instance.ActiveCore != null)
+                return GameManager.Instance.ActiveCore.transform.position.y;
+
+            if (Camera.main != null)
+                return Mathf.Max(0.55f, Camera.main.transform.position.y - fallbackTableOffsetBelowHead);
+
+            return 0.85f;
         }
 
         Ray GetAimRay()
         {
-            // If XR controller or hand aim transform is active, use it
-            if (rightAimTransform != null && rightAimTransform.gameObject.activeInHierarchy &&
-                XRSettings.isDeviceActive)
+            if (XRSettings.isDeviceActive)
             {
-                return new Ray(rightAimTransform.position, rightAimTransform.forward);
+                // If Hand Tracking right hand is tracked, aim from index/palm forward
+                if (handSubsystem != null && handSubsystem.running && handSubsystem.rightHand.isTracked)
+                {
+                    var palm = handSubsystem.rightHand.GetJoint(XRHandJointID.Palm);
+                    if (palm.TryGetPose(out Pose palmPose))
+                    {
+                        Vector3 pos = xrOriginTransform != null
+                            ? xrOriginTransform.TransformPoint(palmPose.position)
+                            : palmPose.position;
+                        Vector3 fwd = xrOriginTransform != null
+                            ? xrOriginTransform.TransformDirection(palmPose.forward)
+                            : palmPose.forward;
+                        return new Ray(pos, fwd);
+                    }
+                }
+
+                if (rightAimTransform != null && rightAimTransform.gameObject.activeInHierarchy)
+                {
+                    return new Ray(rightAimTransform.position, rightAimTransform.forward);
+                }
             }
 
-            // Editor / Desktop fallback: aim with mouse cursor
+            // Editor / Desktop fallback: mouse cursor
             var cam = Camera.main;
-            if (cam != null && Mouse.current != null)
+            if (cam != null && Mouse.current != null && !XRSettings.isDeviceActive)
             {
                 return cam.ScreenPointToRay(Mouse.current.position.ReadValue());
             }
@@ -240,7 +289,10 @@ namespace AlienDefenseMR
 
         bool WasPlaceInputPressedThisFrame()
         {
-            // Ignore clicks over UI
+            if (Time.time < ignorePlaceUntilTime)
+                return false;
+
+            // Ignore clicks over UI panels
             if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
                 return false;
 
@@ -260,7 +312,7 @@ namespace AlienDefenseMR
                 var index = handSubsystem.rightHand.GetJoint(XRHandJointID.IndexTip);
                 if (thumb.TryGetPose(out Pose tPose) && index.TryGetPose(out Pose iPose))
                 {
-                    bool pinching = Vector3.Distance(tPose.position, iPose.position) < 0.024f;
+                    bool pinching = Vector3.Distance(tPose.position, iPose.position) < 0.026f;
                     bool justPinched = pinching && !prevPinchPressed;
                     prevPinchPressed = pinching;
                     if (justPinched) return true;
@@ -268,7 +320,7 @@ namespace AlienDefenseMR
             }
 
             // 3. Mouse Left Click (Editor testing)
-            if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+            if (!XRSettings.isDeviceActive && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
                 return true;
 
             return false;
@@ -284,7 +336,7 @@ namespace AlienDefenseMR
             {
                 ghostInstance = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 ghostInstance.name = "PlacementGhost";
-                ghostInstance.transform.localScale = new Vector3(0.09f, 0.01f, 0.09f);
+                ghostInstance.transform.localScale = new Vector3(0.11f, 0.015f, 0.11f);
                 Destroy(ghostInstance.GetComponent<Collider>());
             }
 
@@ -320,11 +372,28 @@ namespace AlienDefenseMR
 
         void AutoFindAimTransform()
         {
-            if (rightAimTransform != null) return;
+            // Priority 1: Active NearFarInteractor or XRRayInteractor on Right hand/controller
+            foreach (var interactor in FindObjectsByType<XRBaseInteractor>(FindObjectsSortMode.None))
+            {
+                if (!interactor.gameObject.activeInHierarchy) continue;
+                string fullName = interactor.transform.root.name + "/" + interactor.name;
+                if (interactor.transform.parent != null)
+                    fullName = interactor.transform.parent.name + "/" + interactor.name;
+
+                if (fullName.ToLowerInvariant().Contains("right") &&
+                    (interactor is NearFarInteractor || interactor is XRRayInteractor))
+                {
+                    rightAimTransform = interactor.attachTransform != null ? interactor.attachTransform : interactor.transform;
+                    return;
+                }
+            }
+
+            // Priority 2: Transform named Right Controller / Right Hand
             foreach (var t in FindObjectsByType<Transform>(FindObjectsSortMode.None))
             {
+                if (!t.gameObject.activeInHierarchy) continue;
                 string n = t.name.ToLowerInvariant();
-                if (n.Contains("right controller") || n == "rightcontroller")
+                if (n.Contains("right controller") || n == "rightcontroller" || n.Contains("right hand"))
                 {
                     rightAimTransform = t;
                     return;
