@@ -30,6 +30,8 @@ namespace AlienDefenseMR.Editor
         const string ScenePath = SceneDir + "/AlienDefenseMR.unity";
 
         static TMP_FontAsset s_RussianFont;
+        static Sprite s_HoloPanelSprite;
+        static Sprite s_HoloButtonSprite;
 
         public static void BatchBuildWindowsExe()
         {
@@ -167,6 +169,8 @@ namespace AlienDefenseMR.Editor
         {
             EnsureFolders();
             s_RussianFont = GetOrCreateRussianFontAsset();
+            s_HoloPanelSprite = GetOrCreateRoundedSprite("UI_HoloPanel.png", 128, 24, 3, new Color(1f, 1f, 1f, 1f), new Color(0.32f, 0.94f, 1f, 0.95f));
+            s_HoloButtonSprite = GetOrCreateRoundedSprite("UI_HoloButton.png", 128, 18, 2, new Color(1f, 1f, 1f, 1f), new Color(1f, 1f, 1f, 0.45f));
 
             // 1. Materials
             Material matCore = CreateMaterial("Mat_CoreFlag", new Color(0.1f, 0.85f, 1f), true);
@@ -911,6 +915,69 @@ namespace AlienDefenseMR.Editor
             return canvasGo;
         }
 
+        static Sprite GetOrCreateRoundedSprite(string fileName, int size, int radius, int borderWidth, Color fillTint, Color borderColor)
+        {
+            Directory.CreateDirectory(IconDir);
+            string path = $"{IconDir}/{fileName}";
+
+            if (!File.Exists(path))
+            {
+                var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                float r = radius;
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        float dx = Mathf.Max(r - x, 0f, x - (size - 1 - r));
+                        float dy = Mathf.Max(r - y, 0f, y - (size - 1 - r));
+                        float dist = Mathf.Sqrt(dx * dx + dy * dy);
+
+                        if (dist > r)
+                        {
+                            tex.SetPixel(x, y, Color.clear);
+                        }
+                        else if (dist > r - borderWidth)
+                        {
+                            float aa = Mathf.Clamp01(r - dist);
+                            Color bc = borderColor;
+                            bc.a *= aa;
+                            tex.SetPixel(x, y, bc);
+                        }
+                        else
+                        {
+                            // Subtle top-to-bottom glass sheen gradient
+                            float grad = Mathf.Lerp(0.86f, 1.0f, (float)y / size);
+                            tex.SetPixel(x, y, new Color(fillTint.r * grad, fillTint.g * grad, fillTint.b * grad, fillTint.a));
+                        }
+                    }
+                }
+                tex.Apply();
+                File.WriteAllBytes(path, tex.EncodeToPNG());
+                Object.DestroyImmediate(tex);
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+            }
+
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer != null)
+            {
+                bool changed = false;
+                if (importer.textureType != TextureImporterType.Sprite)
+                {
+                    importer.textureType = TextureImporterType.Sprite;
+                    changed = true;
+                }
+                Vector4 border = new Vector4(radius + 2, radius + 2, radius + 2, radius + 2);
+                if (importer.spriteBorder != border)
+                {
+                    importer.spriteBorder = border;
+                    changed = true;
+                }
+                if (changed) importer.SaveAndReimport();
+            }
+
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+
         static GameObject CreatePanel(Transform parent, string name, Color bgColor, int pad = 22, float spacing = 12f)
         {
             var panel = new GameObject(name);
@@ -920,7 +987,13 @@ namespace AlienDefenseMR.Editor
             pr.anchorMax = Vector2.one;
             pr.offsetMin = Vector2.zero;
             pr.offsetMax = Vector2.zero;
-            panel.AddComponent<Image>().color = bgColor;
+            var img = panel.AddComponent<Image>();
+            img.color = bgColor;
+            if (s_HoloPanelSprite != null)
+            {
+                img.sprite = s_HoloPanelSprite;
+                img.type = Image.Type.Sliced;
+            }
 
             var layout = panel.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(pad, pad, pad, pad);
@@ -931,15 +1004,34 @@ namespace AlienDefenseMR.Editor
             return panel;
         }
 
+        static void StyleButton(Button btn, Image img, Color baseColor)
+        {
+            img.color = baseColor;
+            if (s_HoloButtonSprite != null)
+            {
+                img.sprite = s_HoloButtonSprite;
+                img.type = Image.Type.Sliced;
+            }
+
+            var cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color(1.25f, 1.25f, 1.25f, 1f);
+            cb.pressedColor = new Color(0.8f, 0.95f, 1f, 1f);
+            cb.selectedColor = new Color(1.15f, 1.15f, 1.15f, 1f);
+            cb.disabledColor = new Color(0.55f, 0.55f, 0.55f, 0.65f);
+            btn.colors = cb;
+        }
+
         static void BuildMainMenuCanvas()
         {
-            var canvasGo = CreateWorldCanvas("MainMenuCanvas", new Vector3(0, 1.38f, 0.85f), new Vector2(460f, 290f));
+            var canvasGo = CreateWorldCanvas("MainMenuCanvas", new Vector3(0, 1.38f, 0.85f), new Vector2(480f, 320f));
 
-            var mainPanel = CreatePanel(canvasGo.transform, "MainPanel", new Color(0.04f, 0.09f, 0.16f, 0.82f), 26, 16f);
-            CreateLabel(mainPanel.transform, "Title", "COMMAND DESK", 36, FontStyles.Bold, new Color(0.28f, 0.92f, 1f), 50f);
+            var mainPanel = CreatePanel(canvasGo.transform, "MainPanel", new Color(0.04f, 0.08f, 0.16f, 0.86f), 28, 16f);
+            CreateLabel(mainPanel.transform, "Title", "COMMAND DESK", 38, FontStyles.Bold, new Color(0.32f, 0.95f, 1f), 48f);
+            CreateLabel(mainPanel.transform, "Sub", "MIXED REALITY DEFENSE", 16, FontStyles.Bold, new Color(0.62f, 0.82f, 0.96f), 24f);
 
-            Button btnPlay = CreateSizedButton(mainPanel.transform, "BtnPlay", "ИГРАТЬ", new Color(0.12f, 0.68f, 0.28f), 74f);
-            Button btnQuit = CreateSizedButton(mainPanel.transform, "BtnQuit", "ВЫХОД", new Color(0.62f, 0.18f, 0.22f), 64f);
+            Button btnPlay = CreateSizedButton(mainPanel.transform, "BtnPlay", "ИГРАТЬ", new Color(0.10f, 0.68f, 0.36f, 0.94f), 74f);
+            Button btnQuit = CreateSizedButton(mainPanel.transform, "BtnQuit", "ВЫХОД", new Color(0.68f, 0.18f, 0.26f, 0.90f), 62f);
 
             var ui = canvasGo.AddComponent<MainMenuUI>();
             var so = new SerializedObject(ui);
@@ -970,8 +1062,8 @@ namespace AlienDefenseMR.Editor
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             var bg = go.AddComponent<Image>();
-            bg.color = bgColor;
             var btn = go.AddComponent<Button>();
+            StyleButton(btn, bg, bgColor);
 
             var vlg = go.AddComponent<VerticalLayoutGroup>();
             vlg.padding = new RectOffset(6, 6, 6, 6);
@@ -1149,8 +1241,9 @@ namespace AlienDefenseMR.Editor
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
-            go.AddComponent<Image>().color = bgColor;
+            var img = go.AddComponent<Image>();
             var btn = go.AddComponent<Button>();
+            StyleButton(btn, img, bgColor);
 
             var txtGo = new GameObject("Text");
             txtGo.transform.SetParent(go.transform, false);

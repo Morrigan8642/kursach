@@ -114,6 +114,13 @@ namespace AlienDefenseMR
                 planeMgr.SetTrackablesActive(true);
             }
 
+            var bboxMgr = FindAnyObjectByType<ARBoundingBoxManager>(FindObjectsInactive.Include);
+            if (bboxMgr != null)
+            {
+                bboxMgr.enabled = true;
+                bboxMgr.SetTrackablesActive(true);
+            }
+
             var raycastMgr = FindAnyObjectByType<ARRaycastManager>(FindObjectsInactive.Include);
             if (raycastMgr == null)
             {
@@ -128,7 +135,9 @@ namespace AlienDefenseMR
             if (featureController != null)
             {
                 featureController.TogglePlanes(true);
-                featureController.TogglePlaneVisualization(true);
+                featureController.TogglePlaneVisualization(false);
+                featureController.ToggleBoundingBoxes(true);
+                featureController.ToggleBoundingBoxVisualization(false);
             }
         }
 
