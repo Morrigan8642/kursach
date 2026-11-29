@@ -57,6 +57,26 @@ namespace AlienDefenseMR
         bool prevHandGestureDown;
         float statsRefreshTimer;
         XRHandSubsystem handSubsystem;
+        InputAction toggleMenuAction;
+
+        void OnEnable()
+        {
+            toggleMenuAction = new InputAction("XRToggleHoloMenu", InputActionType.Button);
+            toggleMenuAction.AddBinding("<XRController>{LeftHand}/primaryButton");
+            toggleMenuAction.AddBinding("<XRController>{LeftHand}/secondaryButton");
+            toggleMenuAction.AddBinding("<XRController>{LeftHand}/menu");
+            toggleMenuAction.AddBinding("<XRController>{RightHand}/secondaryButton");
+            toggleMenuAction.AddBinding("<OculusTouchController>{LeftHand}/primaryButton");
+            toggleMenuAction.AddBinding("<OculusTouchController>{LeftHand}/secondaryButton");
+            toggleMenuAction.AddBinding("<OculusTouchController>{RightHand}/secondaryButton");
+            toggleMenuAction.Enable();
+        }
+
+        void OnDisable()
+        {
+            toggleMenuAction?.Disable();
+            toggleMenuAction?.Dispose();
+        }
 
         void Start()
         {
@@ -270,6 +290,8 @@ namespace AlienDefenseMR
             if (placementController != null)
                 placementController.SelectItem(type);
             HandleStatusMessage(message);
+            // Auto-hide hologram so the right ray is 100% unobstructed when placing on the table!
+            SetMenuOpen(false, false);
         }
 
         void SubscribeGameEvents()
@@ -318,6 +340,9 @@ namespace AlienDefenseMR
 
         bool WasMenuTogglePressedThisFrame()
         {
+            if (toggleMenuAction != null && toggleMenuAction.WasPressedThisFrame())
+                return true;
+
             if (Keyboard.current != null &&
                 (Keyboard.current.mKey.wasPressedThisFrame || Keyboard.current.tabKey.wasPressedThisFrame))
             {

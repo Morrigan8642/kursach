@@ -13,10 +13,9 @@ using XRCommonUsages = UnityEngine.XR.CommonUsages;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Precision tabletop placement for Meta Quest 3 & Editor:
-    /// 1. Intersects TOP surface of Meta Quest Space Setup ARBoundingBoxes (Tables / Desks) — never places under the table!
-    /// 2. Intersects elevated horizontal ARPlanes (tables/counters) before falling back to floor planes.
-    /// 3. Falls back to physics colliders (EditorTestTable) or an adjustable virtual tabletop (Right Thumbstick Up/Down).
+    /// Precision tabletop placement for Meta Quest 3 (OpenXR New Input System + Hand Tracking) & Editor:
+    /// - Uses native OpenXR InputActions (Right Trigger, Right A button, Pinch) so input ALWAYS fires on Quest 3!
+    /// - Intersects TOP surface of ARBoundingBoxes (Tables), elevated horizontal ARPlanes, colliders, or adjustable virtual tabletop.
     /// </summary>
     public class SurfacePlacementController : MonoBehaviour
     {
@@ -30,8 +29,8 @@ namespace AlienDefenseMR
         [SerializeField] Material ghostInvalidMaterial;
 
         [Header("Placement Rules")]
-        [SerializeField] float minSpacingBetweenObjects = 0.11f;
-        [SerializeField] float maxPlacementDistance = 4.5f;
+        [SerializeField] float minSpacingBetweenObjects = 0.09f;
+        [SerializeField] float maxPlacementDistance = 5.0f;
         [SerializeField] float fallbackTableOffsetBelowHead = 0.42f;
         [SerializeField] LayerMask placementLayerMask = ~0;
 
@@ -49,12 +48,46 @@ namespace AlienDefenseMR
         readonly List<ARRaycastHit> arHits = new();
         readonly List<Vector3> placedPositions = new();
 
-        bool prevTriggerPressed;
+        // Native OpenXR InputSystem actions (100% reliable on Meta Quest 3 Touch Plus!)
+        InputAction placeTriggerAction;
+        InputAction placeButtonAction;
+        InputAction rightStickAction;
+
+        bool prevLegacyTrigger;
         bool prevPinchPressed;
         float aimSearchTimer;
         float ignorePlaceUntilTime;
         float manualTableHeightOffset;
         XRHandSubsystem handSubsystem;
+
+        void OnEnable()
+        {
+            placeTriggerAction = new InputAction("XRPlaceTrigger", InputActionType.Button);
+            placeTriggerAction.AddBinding("<XRController>{RightHand}/triggerPressed");
+            placeTriggerAction.AddBinding("<XRController>{RightHand}/trigger").WithInteraction("press(pressPoint=0.55)");
+            placeTriggerAction.AddBinding("<OculusTouchController>{RightHand}/triggerPressed");
+            placeTriggerAction.AddBinding("<MetaAimHand>{RightHand}/indexPressed");
+            placeTriggerAction.Enable();
+
+            placeButtonAction = new InputAction("XRPlaceButtonA", InputActionType.Button);
+            placeButtonAction.AddBinding("<XRController>{RightHand}/primaryButton");
+            placeButtonAction.AddBinding("<OculusTouchController>{RightHand}/primaryButton");
+            placeButtonAction.Enable();
+
+            rightStickAction = new InputAction("XRRightStick", InputActionType.Value, "<XRController>{RightHand}/thumbstick");
+            rightStickAction.AddBinding("<XRController>{RightHand}/primary2DAxis");
+            rightStickAction.Enable();
+        }
+
+        void OnDisable()
+        {
+            placeTriggerAction?.Disable();
+            placeTriggerAction?.Dispose();
+            placeButtonAction?.Disable();
+            placeButtonAction?.Dispose();
+            rightStickAction?.Disable();
+            rightStickAction?.Dispose();
+        }
 
         void Start()
         {
@@ -87,7 +120,6 @@ namespace AlienDefenseMR
             if (handSubsystem == null || !handSubsystem.running)
                 TryGetHandSubsystem();
 
-            // Allow fine-tuning fallback table height with Right Thumbstick Up/Down if needed
             UpdateManualHeightAdjust();
 
             aimSearchTimer -= Time.deltaTime;
@@ -104,7 +136,7 @@ namespace AlienDefenseMR
             if (hasHit && ghostInstance != null)
             {
                 SetGhostVisible(true);
-                ghostInstance.transform.position = hitPos + Vector3.up * 0.006f;
+                ghostInstance.transform.position = hitPos + Vector3.up * 0.008f;
                 ghostInstance.transform.rotation = Quaternion.identity;
                 ApplyGhostMaterial(valid);
 
@@ -113,7 +145,7 @@ namespace AlienDefenseMR
                     aimLine.enabled = true;
                     aimLine.SetPosition(0, aimRay.origin);
                     aimLine.SetPosition(1, hitPos);
-                    Color c = valid ? new Color(0.15f, 1f, 0.55f, 0.85f) : new Color(1f, 0.25f, 0.25f, 0.85f);
+                    Color c = valid ? new Color(0.15f, 1f, 0.55f, 0.9f) : new Color(1f, 0.25f, 0.25f, 0.9f);
                     aimLine.startColor = c;
                     aimLine.endColor = c;
                 }
@@ -133,7 +165,7 @@ namespace AlienDefenseMR
         public void SelectItem(PlacementItemType itemType)
         {
             SelectedItem = itemType;
-            ignorePlaceUntilTime = Time.time + 0.3f;
+            ignorePlaceUntilTime = Time.time + 0.35f;
             if (itemType == PlacementItemType.CoreFlag)
                 placedPositions.Clear();
         }
@@ -149,13 +181,10 @@ namespace AlienDefenseMR
 
         void UpdateManualHeightAdjust()
         {
-            XRInputDevice rightController = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
-            if (rightController.isValid && rightController.TryGetFeatureValue(XRCommonUsages.primary2DAxis, out Vector2 stick))
+            Vector2 stick = rightStickAction != null ? rightStickAction.ReadValue<Vector2>() : Vector2.zero;
+            if (Mathf.Abs(stick.y) > 0.25f)
             {
-                if (Mathf.Abs(stick.y) > 0.25f)
-                {
-                    manualTableHeightOffset = Mathf.Clamp(manualTableHeightOffset + stick.y * 0.35f * Time.deltaTime, -0.5f, 0.5f);
-                }
+                manualTableHeightOffset = Mathf.Clamp(manualTableHeightOffset + stick.y * 0.35f * Time.deltaTime, -0.55f, 0.55f);
             }
         }
 
@@ -189,7 +218,7 @@ namespace AlienDefenseMR
 
         bool IsPlacementValid(Vector3 pos, Vector3 normal)
         {
-            if (Vector3.Dot(normal.normalized, Vector3.up) < 0.8f)
+            if (Vector3.Dot(normal.normalized, Vector3.up) < 0.75f)
                 return false;
 
             if (SelectedItem != PlacementItemType.CoreFlag)
@@ -222,14 +251,14 @@ namespace AlienDefenseMR
             hitNormal = Vector3.up;
             surfaceBounds = null;
 
-            // 1. Priority 1: TOP surface of Meta Quest 3 Space Setup ARBoundingBoxes (Tables / Desks!)
+            // 1. TOP surface of Meta Quest 3 Space Setup ARBoundingBoxes (Tables / Desks)
             if (TryRaycastBoundingBoxTops(aimRay, out hitPos, out surfaceBounds))
             {
                 hitNormal = Vector3.up;
                 return true;
             }
 
-            // 2. Priority 2: Real AR Foundation Horizontal Planes — ALWAYS prefer elevated tables (y > 0.3m) over the floor!
+            // 2. Real AR Foundation Horizontal Planes — prefer elevated tables (y > 0.3m) over floor
             if (arRaycastManager != null && arRaycastManager.enabled &&
                 arRaycastManager.Raycast(aimRay, arHits, TrackableType.PlaneWithinPolygon))
             {
@@ -268,14 +297,14 @@ namespace AlienDefenseMR
                 }
             }
 
-            // 3. Priority 3: Physics Raycast against any horizontal collider (EditorTestTable)
+            // 3. Physics Raycast against horizontal colliders (EditorTestTable)
             if (Physics.Raycast(aimRay, out RaycastHit physHit, maxPlacementDistance, placementLayerMask))
             {
                 if (physHit.collider.GetComponentInParent<EnemyBase>() == null &&
                     physHit.collider.GetComponentInParent<TurretBase>() == null &&
                     physHit.collider.GetComponentInParent<DefenseWall>() == null &&
                     physHit.collider.GetComponentInParent<CoreFlag>() == null &&
-                    Vector3.Dot(physHit.normal, Vector3.up) >= 0.8f)
+                    Vector3.Dot(physHit.normal, Vector3.up) >= 0.75f)
                 {
                     hitPos = physHit.point;
                     hitNormal = physHit.normal;
@@ -284,24 +313,21 @@ namespace AlienDefenseMR
                 }
             }
 
-            // 4. Priority 4: Smart Virtual Tabletop Fallback (adjustable via Right Thumbstick Up/Down)
+            // 4. Smart Virtual Tabletop Fallback (always works even without Space Setup!)
             float virtualY = GetFallbackTableY();
             Plane virtualTable = new Plane(Vector3.up, new Vector3(0f, virtualY, 0f));
-            if (virtualTable.Raycast(aimRay, out float enter) && enter > 0.25f && enter <= maxPlacementDistance)
+            if (virtualTable.Raycast(aimRay, out float enter) && enter > 0.15f && enter <= maxPlacementDistance)
             {
                 Vector3 pt = aimRay.GetPoint(enter);
                 hitPos = pt;
                 hitNormal = Vector3.up;
-                surfaceBounds = new Bounds(pt, new Vector3(1.3f, 0.05f, 1.0f));
+                surfaceBounds = new Bounds(pt, new Vector3(1.4f, 0.05f, 1.1f));
                 return true;
             }
 
             return false;
         }
 
-        /// <summary>
-        /// Intersects the top face of any Quest 3 Space Setup ARBoundingBox (tables, desks, counters).
-        /// </summary>
         bool TryRaycastBoundingBoxTops(Ray aimRay, out Vector3 hitPos, out Bounds? boxBounds)
         {
             hitPos = Vector3.zero;
@@ -317,7 +343,6 @@ namespace AlienDefenseMR
             {
                 if (box == null || !box.gameObject.activeInHierarchy) continue;
 
-                // Transform ray into box's local space to intersect its exact top rectangle (y = +size.y / 2)
                 Transform t = box.transform;
                 Vector3 localOrigin = t.InverseTransformPoint(aimRay.origin);
                 Vector3 localDir = t.InverseTransformDirection(aimRay.direction);
@@ -326,11 +351,9 @@ namespace AlienDefenseMR
                 float halfY = box.size.y * 0.5f;
                 float halfZ = box.size.z * 0.5f;
 
-                // Ignore tiny noise boxes or tall wall-like boxes
                 if (box.size.x < 0.2f || box.size.z < 0.2f) continue;
-
-                // Intersect top plane y = +halfY from above (localDir.y < 0)
                 if (localDir.y >= -0.01f) continue;
+
                 float dist = (halfY - localOrigin.y) / localDir.y;
                 if (dist <= 0.1f || dist >= bestDist) continue;
 
@@ -338,7 +361,6 @@ namespace AlienDefenseMR
                 if (Mathf.Abs(localHit.x) <= halfX && Mathf.Abs(localHit.z) <= halfZ)
                 {
                     Vector3 worldHit = t.TransformPoint(localHit);
-                    // Must be a sensible tabletop height (not above head)
                     if (Camera.main != null && worldHit.y > Camera.main.transform.position.y - 0.05f)
                         continue;
 
@@ -367,6 +389,11 @@ namespace AlienDefenseMR
         {
             if (XRSettings.isDeviceActive)
             {
+                if (rightAimTransform != null && rightAimTransform.gameObject.activeInHierarchy)
+                {
+                    return new Ray(rightAimTransform.position, rightAimTransform.forward);
+                }
+
                 if (handSubsystem != null && handSubsystem.running && handSubsystem.rightHand.isTracked)
                 {
                     var palm = handSubsystem.rightHand.GetJoint(XRHandJointID.Palm);
@@ -380,11 +407,6 @@ namespace AlienDefenseMR
                             : palmPose.forward;
                         return new Ray(pos, fwd);
                     }
-                }
-
-                if (rightAimTransform != null && rightAimTransform.gameObject.activeInHierarchy)
-                {
-                    return new Ray(rightAimTransform.position, rightAimTransform.forward);
                 }
             }
 
@@ -404,30 +426,44 @@ namespace AlienDefenseMR
             if (Time.time < ignorePlaceUntilTime)
                 return false;
 
-            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+            // Block only when a desktop mouse is over UI (on Quest 3, hologram auto-hides on selection)
+            if (!XRSettings.isDeviceActive && EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
                 return false;
 
+            // 1. Native OpenXR InputSystem: Right Trigger OR Right A button!
+            if (placeTriggerAction != null && placeTriggerAction.WasPressedThisFrame())
+                return true;
+
+            if (placeButtonAction != null && placeButtonAction.WasPressedThisFrame())
+                return true;
+
+            // 2. Legacy XR InputDevice fallback (float trigger > 0.55f or triggerButton)
             XRInputDevice rightController = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
-            if (rightController.isValid && rightController.TryGetFeatureValue(XRCommonUsages.triggerButton, out bool triggerDown))
+            if (rightController.isValid)
             {
-                bool justPressed = triggerDown && !prevTriggerPressed;
-                prevTriggerPressed = triggerDown;
+                bool trig = false;
+                if (rightController.TryGetFeatureValue(XRCommonUsages.triggerButton, out bool tb) && tb) trig = true;
+                if (rightController.TryGetFeatureValue(XRCommonUsages.trigger, out float tf) && tf > 0.55f) trig = true;
+                bool justPressed = trig && !prevLegacyTrigger;
+                prevLegacyTrigger = trig;
                 if (justPressed) return true;
             }
 
+            // 3. XR Hand Tracking Pinch (Right Hand thumb + index tip)
             if (handSubsystem != null && handSubsystem.running && handSubsystem.rightHand.isTracked)
             {
                 var thumb = handSubsystem.rightHand.GetJoint(XRHandJointID.ThumbTip);
                 var index = handSubsystem.rightHand.GetJoint(XRHandJointID.IndexTip);
                 if (thumb.TryGetPose(out Pose tPose) && index.TryGetPose(out Pose iPose))
                 {
-                    bool pinching = Vector3.Distance(tPose.position, iPose.position) < 0.026f;
+                    bool pinching = Vector3.Distance(tPose.position, iPose.position) < 0.032f;
                     bool justPinched = pinching && !prevPinchPressed;
                     prevPinchPressed = pinching;
                     if (justPinched) return true;
                 }
             }
 
+            // 4. Desktop Editor Left Click
             if (!XRSettings.isDeviceActive && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
                 return true;
 
@@ -442,10 +478,17 @@ namespace AlienDefenseMR
             }
             else
             {
-                ghostInstance = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                ghostInstance.name = "PlacementGhost";
-                ghostInstance.transform.localScale = new Vector3(0.11f, 0.015f, 0.11f);
-                Destroy(ghostInstance.GetComponent<Collider>());
+                ghostInstance = new GameObject("PlacementGhost");
+                var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                disc.transform.SetParent(ghostInstance.transform, false);
+                disc.transform.localScale = new Vector3(0.14f, 0.014f, 0.14f);
+                Destroy(disc.GetComponent<Collider>());
+
+                var beacon = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                beacon.transform.SetParent(ghostInstance.transform, false);
+                beacon.transform.localPosition = new Vector3(0f, 0.07f, 0f);
+                beacon.transform.localScale = new Vector3(0.025f, 0.07f, 0.025f);
+                Destroy(beacon.GetComponent<Collider>());
             }
 
             ghostRenderers = ghostInstance.GetComponentsInChildren<Renderer>();
@@ -458,8 +501,8 @@ namespace AlienDefenseMR
             go.transform.SetParent(transform, false);
             aimLine = go.AddComponent<LineRenderer>();
             aimLine.positionCount = 2;
-            aimLine.startWidth = 0.004f;
-            aimLine.endWidth = 0.002f;
+            aimLine.startWidth = 0.005f;
+            aimLine.endWidth = 0.0025f;
             aimLine.useWorldSpace = true;
             var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
             if (shader != null) aimLine.material = new Material(shader);
@@ -501,7 +544,7 @@ namespace AlienDefenseMR
                 if (fullName.ToLowerInvariant().Contains("right") &&
                     (interactor is NearFarInteractor || interactor is XRRayInteractor))
                 {
-                    rightAimTransform = interactor.attachTransform != null ? interactor.attachTransform : interactor.transform;
+                    rightAimTransform = interactor.transform;
                     return;
                 }
             }

@@ -18,7 +18,7 @@ namespace AlienDefenseMR
         [SerializeField] int totalWaves = 10;
         [SerializeField] bool autoStartWaveAfterTimer = false;
         [SerializeField] float buildPhaseDuration = 25f;
-        [SerializeField] float playZoneRadius = 0.55f;
+        [SerializeField] float playZoneRadius = 0.85f;
 
         [Header("References")]
         [SerializeField] PortalManager portalManager;
