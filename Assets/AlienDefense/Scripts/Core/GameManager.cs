@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.XR.ARFoundation;
 
 namespace AlienDefenseMR
 {
@@ -13,8 +14,8 @@ namespace AlienDefenseMR
         public static GameManager Instance { get; private set; }
 
         [Header("Economy & Rules")]
-        [SerializeField] int startingEnergy = 90;
-        [SerializeField] int waveClearBonus = 25;
+        [SerializeField] int startingEnergy = 120;
+        [SerializeField] int waveClearBonus = 30;
         [SerializeField] int totalWaves = 10;
         [SerializeField] bool autoStartWaveAfterTimer = false;
         [SerializeField] float buildPhaseDuration = 25f;
@@ -33,6 +34,8 @@ namespace AlienDefenseMR
         public int CurrentWave => waveManager != null ? waveManager.CurrentWave : 0;
         public int TotalWaves => totalWaves;
         public int RemainingEnemies => waveManager != null ? waveManager.RemainingEnemies : 0;
+        public float InvasionCountdown => waveManager != null ? waveManager.InvasionCountdown : 0f;
+        public bool IsWaveTelegraphing => waveManager != null && waveManager.IsTelegraphing;
         public float BuildTimerRemaining { get; private set; }
         public float PlayZoneRadius => playZoneRadius;
         public CoreFlag ActiveCore { get; private set; }
@@ -142,20 +145,45 @@ namespace AlienDefenseMR
             ActiveTableZone = tableZone;
             TableSurfaceY = core.transform.position.y;
 
+            // World-lock the Core with an ARAnchor so it stays anchored in real room space even if player walks away
+            if (core.GetComponent<ARAnchor>() == null)
+                core.gameObject.AddComponent<ARAnchor>();
+
             core.OnCoreDestroyed += HandleCoreDestroyed;
 
             BuildTimerRemaining = buildPhaseDuration;
             SetPhase(GamePhase.Preparation);
             if (placementController != null)
-                placementController.SelectItem(PlacementItemType.CannonTurret);
+                placementController.SelectItem(PlacementItemType.None);
 
-            Notify($"База установлена! {Mathf.CeilToInt(buildPhaseDuration)} сек на подготовку (или нажмите «СТАРТ»).");
+            Notify("База установлена! Откройте меню построек, расставьте защиту и нажмите «ГОТОВО».");
         }
 
         public void RegisterDefense(GameObject defenseObj)
         {
             if (defenseObj != null)
+            {
                 spawnedDefenses.Add(defenseObj);
+                if (defenseObj.GetComponent<ARAnchor>() == null)
+                    defenseObj.AddComponent<ARAnchor>();
+            }
+        }
+
+        public bool RemoveAndRefundDefense(GameObject defenseObj, int refundAmount)
+        {
+            if (defenseObj == null) return false;
+            spawnedDefenses.Remove(defenseObj);
+            if (refundAmount > 0)
+                AddEnergy(refundAmount);
+            SfxManager.PlaySellRefund(defenseObj.transform.position);
+            Destroy(defenseObj);
+            return true;
+        }
+
+        public void UpdateActiveTableZone(TableZone updatedZone)
+        {
+            ActiveTableZone = updatedZone;
+            TableSurfaceY = updatedZone.center.y;
         }
 
         public bool CanAfford(int cost) => Energy >= cost;
@@ -219,10 +247,7 @@ namespace AlienDefenseMR
             }
 
             SetPhase(GamePhase.WaveInProgress);
-            bool isBossWave = nextWaveNumber == 5 || nextWaveNumber == 10;
-            Notify(isBossWave
-                ? $"ВОЛНА {nextWaveNumber}/{totalWaves}: ВНИМАНИЕ — ИДЁТ БОСС!"
-                : $"Волна {nextWaveNumber}/{totalWaves}: Порталы открыты!");
+            Notify("ТРЕВОГА! Разлом открыт — вторжение через 5 с!");
 
             if (waveManager != null)
                 waveManager.StartWave(nextWaveNumber, HandleWaveCleared);

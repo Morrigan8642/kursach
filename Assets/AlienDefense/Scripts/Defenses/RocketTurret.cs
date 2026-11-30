@@ -40,6 +40,7 @@ namespace AlienDefenseMR
             Quaternion spawnRot = firePoint != null ? firePoint.rotation : transform.rotation;
             var rocket = Instantiate(rocketPrefab, spawnPos, spawnRot);
             rocket.Launch(target, splashDamage);
+            SfxManager.PlayRocket(spawnPos);
         }
     }
 }

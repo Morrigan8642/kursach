@@ -23,7 +23,7 @@ namespace AlienDefenseMR
         [SerializeField] GameObject menuPanelRoot;
         [SerializeField] GameObject wristToggleRoot;
         [SerializeField] Button wristToggleButton;
-        [SerializeField] Vector3 handHoverOffset = new Vector3(0f, 0.16f, 0.04f);
+        [SerializeField] Vector3 handHoverOffset = new Vector3(0.06f, 0.21f, 0.10f);
         [SerializeField] float hologramScaleXR = 0.00052f;
         [SerializeField] float hologramScaleDesktop = 0.00095f;
         [SerializeField] float desktopDistance = 0.72f;
@@ -47,6 +47,7 @@ namespace AlienDefenseMR
 
         [Header("Action Buttons")]
         [SerializeField] Button startWaveButton;
+        [SerializeField] Button sellModeButton;
         [SerializeField] Button restartButton;
 
         [Header("References")]
@@ -59,6 +60,8 @@ namespace AlienDefenseMR
         bool isOpen;
         bool prevMenuButtonDown;
         bool prevHandGestureDown;
+        float nextToggleAllowedTime;
+        float ignoreMenuClicksUntil;
         float statsRefreshTimer;
         XRHandSubsystem handSubsystem;
         InputAction toggleMenuAction;
@@ -128,6 +131,7 @@ namespace AlienDefenseMR
 
             if (WasMenuTogglePressedThisFrame())
             {
+                nextToggleAllowedTime = Time.time + 0.28f;
                 SetMenuOpen(!isOpen, snapPosition: true);
             }
 
@@ -168,7 +172,10 @@ namespace AlienDefenseMR
                 UpdateHologramTransform(snap: true);
 
             if (isOpen)
+            {
+                ignoreMenuClicksUntil = Time.time + 0.42f;
                 RefreshStats();
+            }
         }
 
         void UpdateHologramTransform(bool snap)
@@ -181,8 +188,11 @@ namespace AlienDefenseMR
 
             if (XRSettings.isDeviceActive && TryGetLeftHandWorldPosition(out Vector3 handPos))
             {
-                // Hover like a hologram right above the left hand / controller, angled toward the player's eyes
-                targetPos = handPos + Vector3.up * handHoverOffset.y + cam.transform.forward * handHoverOffset.z;
+                // Hover above & slightly inward from the left hand so the left-hand ray passes below the panel (prevents self-clicks!)
+                targetPos = handPos
+                    + Vector3.up * handHoverOffset.y
+                    + cam.transform.forward * handHoverOffset.z
+                    + cam.transform.right * handHoverOffset.x;
                 Vector3 toFace = targetPos - cam.transform.position;
                 targetRot = toFace.sqrMagnitude > 0.001f
                     ? Quaternion.LookRotation(toFace.normalized, Vector3.up)
@@ -244,8 +254,11 @@ namespace AlienDefenseMR
             if (wristToggleButton != null)
                 wristToggleButton.onClick.AddListener(() =>
                 {
+                    if (Time.time < nextToggleAllowedTime) return;
+                    nextToggleAllowedTime = Time.time + 0.35f;
+                    SfxManager.PlayUiClick();
                     if (placementController != null)
-                        placementController.SuppressPlacementBriefly(0.4f);
+                        placementController.SuppressPlacementBriefly(0.45f);
                     SetMenuOpen(true, snapPosition: true);
                 });
 
@@ -253,32 +266,34 @@ namespace AlienDefenseMR
                 coreFlagButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.CoreFlag, "Выбрано: Ядро (Флаг)"));
 
             if (wallButton != null)
-                wallButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.DefenseWall, "Выбрано: Стена (20)"));
+                wallButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.DefenseWall, "Выбрано: Стена (25)"));
 
             if (cannonButton != null)
-                cannonButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.CannonTurret, "Выбрано: Пушка (50)"));
+                cannonButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.CannonTurret, "Выбрано: Пушка (65)"));
 
             if (laserButton != null)
-                laserButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.LaserTower, "Выбрано: Лазер (80)"));
+                laserButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.LaserTower, "Выбрано: Лазер (165)"));
 
             if (cryoButton != null)
-                cryoButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.CryoTower, "Выбрано: Крио (65)"));
+                cryoButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.CryoTower, "Выбрано: Крио (105)"));
 
             if (rocketButton != null)
-                rocketButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.RocketLauncher, "Выбрано: Ракетница (95)"));
+                rocketButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.RocketLauncher, "Выбрано: Ракетница (220)"));
 
             if (marineButton != null)
-                marineButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.SpaceMarine, "Выбрано: Солдат (40)"));
+                marineButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.SpaceMarine, "Выбрано: Солдат (45)"));
 
             if (engineerButton != null)
-                engineerButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.SpaceEngineer, "Выбрано: Инженер-ремонтник (55)"));
+                engineerButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.SpaceEngineer, "Выбрано: Инженер (85)"));
 
             if (sniperButton != null)
-                sniperButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.SniperTrooper, "Выбрано: Снайпер (75)"));
+                sniperButton.onClick.AddListener(() => SelectPlacement(PlacementItemType.SniperTrooper, "Выбрано: Снайпер (145)"));
 
             if (combatModeButton != null)
                 combatModeButton.onClick.AddListener(() =>
                 {
+                    if (Time.time < ignoreMenuClicksUntil) return;
+                    SfxManager.PlayUiClick();
                     if (placementController != null) placementController.SelectItem(PlacementItemType.None);
                     SetMenuOpen(false, false);
                 });
@@ -286,6 +301,8 @@ namespace AlienDefenseMR
             if (startWaveButton != null)
                 startWaveButton.onClick.AddListener(() =>
                 {
+                    if (Time.time < ignoreMenuClicksUntil) return;
+                    SfxManager.PlayUiClick();
                     if (GameManager.Instance == null) return;
                     if (GameManager.Instance.ActiveCore == null)
                     {
@@ -300,9 +317,18 @@ namespace AlienDefenseMR
                     GameManager.Instance.StartNextWave();
                 });
 
+            if (sellModeButton != null)
+                sellModeButton.onClick.AddListener(() =>
+                {
+                    if (Time.time < ignoreMenuClicksUntil) return;
+                    SelectPlacement(PlacementItemType.DeleteMode, "Наведите на постройку и нажмите Триггер, чтобы удалить (+возврат)");
+                });
+
             if (restartButton != null)
                 restartButton.onClick.AddListener(() =>
                 {
+                    if (Time.time < ignoreMenuClicksUntil) return;
+                    SfxManager.PlayUiClick();
                     if (GameManager.Instance != null)
                         GameManager.Instance.StartNewGame();
                 });
@@ -310,6 +336,8 @@ namespace AlienDefenseMR
 
         void SelectPlacement(PlacementItemType type, string message)
         {
+            if (Time.time < ignoreMenuClicksUntil) return;
+            SfxManager.PlayUiClick();
             if (placementController != null)
                 placementController.SelectItem(type);
             HandleStatusMessage(message);
@@ -363,15 +391,15 @@ namespace AlienDefenseMR
 
         bool WasMenuTogglePressedThisFrame()
         {
-            if (toggleMenuAction != null && toggleMenuAction.WasPressedThisFrame())
-                return true;
+            bool actionTriggered = toggleMenuAction != null && toggleMenuAction.WasPressedThisFrame();
 
             if (Keyboard.current != null &&
                 (Keyboard.current.mKey.wasPressedThisFrame || Keyboard.current.tabKey.wasPressedThisFrame))
             {
-                return true;
+                actionTriggered = true;
             }
 
+            // Always update legacy button state every frame so it never double-fires on the next frame!
             bool pressedNow = false;
             XRInputDevice left = InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
             if (left.isValid)
@@ -379,7 +407,6 @@ namespace AlienDefenseMR
                 if (left.TryGetFeatureValue(XRCommonUsages.menuButton, out bool menuBtn) && menuBtn) pressedNow = true;
                 if (left.TryGetFeatureValue(XRCommonUsages.primaryButton, out bool xBtn) && xBtn) pressedNow = true;
                 if (left.TryGetFeatureValue(XRCommonUsages.secondaryButton, out bool yBtn) && yBtn) pressedNow = true;
-                if (left.TryGetFeatureValue(XRCommonUsages.gripButton, out bool gripBtn) && gripBtn) pressedNow = true;
             }
 
             XRInputDevice right = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
@@ -390,8 +417,8 @@ namespace AlienDefenseMR
 
             bool controllerJustPressed = pressedNow && !prevMenuButtonDown;
             prevMenuButtonDown = pressedNow;
-            if (controllerJustPressed) return true;
 
+            bool gestureJustPressed = false;
             if (handSubsystem != null && handSubsystem.running && handSubsystem.leftHand.isTracked)
             {
                 var thumb = handSubsystem.leftHand.GetJoint(XRHandJointID.ThumbTip);
@@ -399,13 +426,15 @@ namespace AlienDefenseMR
                 if (thumb.TryGetPose(out Pose tPose) && middle.TryGetPose(out Pose mPose))
                 {
                     bool gestureNow = Vector3.Distance(tPose.position, mPose.position) < 0.025f;
-                    bool gestureJustPressed = gestureNow && !prevHandGestureDown;
+                    gestureJustPressed = gestureNow && !prevHandGestureDown;
                     prevHandGestureDown = gestureNow;
-                    if (gestureJustPressed) return true;
                 }
             }
 
-            return false;
+            if (Time.time < nextToggleAllowedTime)
+                return false;
+
+            return actionTriggered || controllerJustPressed || gestureJustPressed;
         }
 
         void TryGetHandSubsystem()

@@ -39,7 +39,12 @@ namespace AlienDefenseMR
             if (!Permission.HasUserAuthorizedPermission(MetaScenePermission))
             {
                 Permission.RequestUserPermission(MetaScenePermission);
-                yield return new WaitForSeconds(0.5f);
+                float wait = 0f;
+                while (!Permission.HasUserAuthorizedPermission(MetaScenePermission) && wait < 12f)
+                {
+                    yield return new WaitForSeconds(0.25f);
+                    wait += 0.25f;
+                }
             }
 #endif
 
@@ -131,6 +136,16 @@ namespace AlienDefenseMR
             if (raycastMgr != null)
                 raycastMgr.enabled = true;
 
+            var anchorMgr = FindAnyObjectByType<ARAnchorManager>(FindObjectsInactive.Include);
+            if (anchorMgr == null)
+            {
+                var origin = FindAnyObjectByType<XROrigin>();
+                if (origin != null)
+                    anchorMgr = origin.gameObject.AddComponent<ARAnchorManager>();
+            }
+            if (anchorMgr != null)
+                anchorMgr.enabled = true;
+
             var featureController = FindAnyObjectByType<UnityEngine.XR.Templates.MR.ARFeatureController>();
             if (featureController != null)
             {
@@ -138,6 +153,15 @@ namespace AlienDefenseMR
                 featureController.TogglePlaneVisualization(false);
                 featureController.ToggleBoundingBoxes(true);
                 featureController.ToggleBoundingBoxVisualization(false);
+            }
+        }
+
+        void OnApplicationFocus(bool hasFocus)
+        {
+            if (hasFocus)
+            {
+                EnableARSubsystems();
+                ConfigureAllCamerasForPassthrough();
             }
         }
 

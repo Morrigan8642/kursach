@@ -20,12 +20,12 @@ namespace AlienDefenseMR
         [SerializeField] ARPlaneManager arPlaneManager;
 
         [Header("Placement Settings")]
-        [SerializeField] float minSurfacePortalDistance = 0.38f;
+        [SerializeField] float minSurfacePortalDistance = 0.34f;
         [SerializeField] float maxSurfacePortalDistance = 0.65f;
-        [SerializeField] float minWallPortalDistance = 0.9f;
-        [SerializeField] float maxWallPortalDistance = 3.2f;
-        [SerializeField] float fallbackAirPortalDistance = 1.35f;
-        [SerializeField] float fallbackAirPortalHeight = 0.55f;
+        [SerializeField] float minWallPortalDistance = 0.85f;
+        [SerializeField] float maxWallPortalDistance = 5.5f;
+        [SerializeField] float fallbackAirPortalDistance = 1.65f;
+        [SerializeField] float fallbackAirPortalHeight = 0.52f;
 
         readonly List<AlienPortal> surfacePortals = new();
         readonly List<AlienPortal> wallPortals = new();
@@ -54,7 +54,7 @@ namespace AlienDefenseMR
         {
             // Scales from 1 surface portal in waves 1-3, 2 in waves 4-6, up to 3 in waves 7-10
             int desiredSurfacePortals = waveNumber <= 3 ? 1 : (waveNumber <= 6 ? 2 : 3);
-            int desiredWallPortals = waveNumber <= 4 ? 1 : (waveNumber <= 7 ? 2 : 3);
+            int desiredWallPortals = waveNumber <= 1 ? 1 : (waveNumber <= 5 ? 2 : 3);
 
             while (surfacePortals.Count < desiredSurfacePortals)
             {
@@ -117,6 +117,7 @@ namespace AlienDefenseMR
 
             var portal = Instantiate(surfacePortalPrefab, spawnPos, rot);
             portal.Configure(PortalKind.Surface);
+            portal.SetPathPreview(corePos, 9.5f);
             surfacePortals.Add(portal);
         }
 
@@ -124,32 +125,68 @@ namespace AlienDefenseMR
         {
             if (wallPortalPrefab == null) return;
 
-            if (TryFindWallSpot(corePos, out Vector3 wallPos, out Quaternion wallRot))
+            if (TryFindWallSpot(corePos, index, out Vector3 wallPos, out Quaternion wallRot))
             {
                 var portal = Instantiate(wallPortalPrefab, wallPos, wallRot);
                 portal.Configure(PortalKind.Wall);
+                portal.SetPathPreview(corePos, 9.5f);
                 wallPortals.Add(portal);
+                NotifyIfBehindPlayer(wallPos);
                 return;
             }
 
-            // Fallback: spawn an aerial dimensional rift in front/around the player above the table
-            float angleDeg = -60f + (index * 60f) + Random.Range(-15f, 15f);
+            // Full 360° room fallback: Portal 0 in front/side, Portal 1 ~2.0m BEHIND the player, Portal 2 opposite side!
             Vector3 forward = Camera.main != null ? Camera.main.transform.forward : Vector3.forward;
             forward.y = 0f;
             if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
             forward.Normalize();
 
+            float angleDeg;
+            float dist;
+            if (index == 0)
+            {
+                angleDeg = Random.Range(-45f, 45f);
+                dist = fallbackAirPortalDistance;
+            }
+            else if (index == 1)
+            {
+                // Spawn ~2 meters BEHIND the player so the whole room feels alive!
+                angleDeg = 180f + Random.Range(-30f, 30f);
+                dist = Random.Range(1.85f, 2.35f);
+            }
+            else
+            {
+                angleDeg = (Random.value > 0.5f ? 95f : -95f) + Random.Range(-25f, 25f);
+                dist = Random.Range(1.6f, 2.2f);
+            }
+
             Vector3 dir = Quaternion.Euler(0f, angleDeg, 0f) * forward;
-            Vector3 riftPos = corePos + dir * fallbackAirPortalDistance + Vector3.up * (fallbackAirPortalHeight + Random.Range(-0.1f, 0.25f));
+            Vector3 riftPos = corePos + dir * dist + Vector3.up * (fallbackAirPortalHeight + Random.Range(-0.08f, 0.22f));
             Vector3 toCore = (corePos - riftPos).normalized;
             Quaternion riftRot = Quaternion.LookRotation(toCore, Vector3.up);
 
             var fallbackPortal = Instantiate(wallPortalPrefab, riftPos, riftRot);
             fallbackPortal.Configure(PortalKind.Wall);
+            fallbackPortal.SetPathPreview(corePos, 9.5f);
             wallPortals.Add(fallbackPortal);
+            NotifyIfBehindPlayer(riftPos);
         }
 
-        bool TryFindWallSpot(Vector3 corePos, out Vector3 pos, out Quaternion rot)
+        void NotifyIfBehindPlayer(Vector3 portalPos)
+        {
+            if (Camera.main == null || GameManager.Instance == null) return;
+            Vector3 camFwd = Camera.main.transform.forward;
+            camFwd.y = 0f;
+            Vector3 toPortal = portalPos - Camera.main.transform.position;
+            toPortal.y = 0f;
+            if (camFwd.sqrMagnitude > 0.01f && toPortal.sqrMagnitude > 0.01f &&
+                Vector3.Dot(camFwd.normalized, toPortal.normalized) < -0.25f)
+            {
+                GameManager.Instance.Notify("Внимание: портал открылся ЗА СПИНОЙ!");
+            }
+        }
+
+        bool TryFindWallSpot(Vector3 corePos, int portalIndex, out Vector3 pos, out Quaternion rot)
         {
             pos = Vector3.zero;
             rot = Quaternion.identity;
@@ -157,6 +194,11 @@ namespace AlienDefenseMR
             if (arPlaneManager == null) return false;
 
             List<ARPlane> candidateWalls = new();
+            List<ARPlane> rearWalls = new();
+            Vector3 camFwd = Camera.main != null ? Camera.main.transform.forward : Vector3.forward;
+            camFwd.y = 0f;
+            if (camFwd.sqrMagnitude > 0.01f) camFwd.Normalize();
+
             foreach (var plane in arPlaneManager.trackables)
             {
                 if (plane == null || !plane.gameObject.activeInHierarchy) continue;
@@ -166,12 +208,19 @@ namespace AlienDefenseMR
                 if (dist >= minWallPortalDistance && dist <= maxWallPortalDistance)
                 {
                     candidateWalls.Add(plane);
+                    Vector3 toPlane = plane.center - corePos;
+                    toPlane.y = 0f;
+                    if (toPlane.sqrMagnitude > 0.01f && Vector3.Dot(camFwd, toPlane.normalized) < -0.2f)
+                        rearWalls.Add(plane);
                 }
             }
 
             if (candidateWalls.Count == 0) return false;
 
-            ARPlane chosen = candidateWalls[Random.Range(0, candidateWalls.Count)];
+            // On 2nd wall portal, prefer a real wall BEHIND the player if detected!
+            ARPlane chosen = (portalIndex >= 1 && rearWalls.Count > 0)
+                ? rearWalls[Random.Range(0, rearWalls.Count)]
+                : candidateWalls[Random.Range(0, candidateWalls.Count)];
             Vector3 wallNormal = chosen.normal;
 
             // Ensure portal faces toward the core

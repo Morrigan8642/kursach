@@ -61,6 +61,7 @@ namespace AlienDefenseMR
             Vector3 end = target.transform.position + Vector3.up * 0.035f;
 
             target.TakeDamage(damage);
+            SfxManager.PlaySniper(start);
 
             if (tracerLine != null)
             {

@@ -24,7 +24,8 @@ namespace AlienDefenseMR
         RocketLauncher,
         SpaceMarine,
         SpaceEngineer,
-        SniperTrooper
+        SniperTrooper,
+        DeleteMode
     }
 
     public enum EnemyKind

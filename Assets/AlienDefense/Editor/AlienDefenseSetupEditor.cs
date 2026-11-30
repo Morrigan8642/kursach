@@ -217,12 +217,12 @@ namespace AlienDefenseMR.Editor
             GameObject engineerPrefab = BuildSpaceEngineerPrefab(matHpGreen, ref attachedModels);
             GameObject sniperPrefab = BuildSniperPrefab(matCore, ref attachedModels);
 
-            GameObject runnerPrefab = BuildGroundAlienPrefab("AlienRunner", "AlienInsectoidModel.glb", EnemyKind.GroundRunner, 0.068f, 52f, 0.18f, 6f, 5, 20, 1.0f, matRunner, matAlienEye, matHpGreen, ref attachedModels);
-            GameObject invaderPrefab = BuildGroundAlienPrefab("AlienInvader", "AlienInvaderModel.glb", EnemyKind.GroundInvader, 0.095f, 85f, 0.14f, 9f, 8, 30, 1.2f, matRunner, matAlienEye, matHpGreen, ref attachedModels);
-            GameObject tankPrefab = BuildGroundAlienPrefab("AlienTank", "AlienBruteModel.glb", EnemyKind.GroundTank, 0.135f, 195f, 0.09f, 15f, 14, 55, 2.2f, matTank, matAlienEye, matHpGreen, ref attachedModels);
-            GameObject bossPrefab = BuildGroundAlienPrefab("AlienBoss", "AlienBruteModel.glb", EnemyKind.GroundBoss, 0.195f, 580f, 0.08f, 24f, 45, 250, 3.5f, matBoss, matAlienEye, matHpGreen, ref attachedModels);
-            GameObject saucerPrefab = BuildFlyingSaucerPrefab("FlyingSaucer", "FlyingSaucerModel.glb", EnemyKind.FlyingSaucer, 0.095f, 65f, 0.16f, 10f, 9, 35, matSaucer, matSaucerDome, matHpGreen, ref attachedModels);
-            GameObject armoredSaucerPrefab = BuildFlyingSaucerPrefab("ArmoredSaucer", "ArmoredSaucerModel.glb", EnemyKind.ArmoredSaucer, 0.115f, 135f, 0.13f, 16f, 15, 65, matBoss, matSaucerDome, matHpGreen, ref attachedModels);
+            GameObject runnerPrefab = BuildGroundAlienPrefab("AlienRunner", "AlienInsectoidModel.glb", EnemyKind.GroundRunner, 0.068f, 45f, 0.17f, 4f, 6, 20, 1.0f, matRunner, matAlienEye, matHpGreen, ref attachedModels);
+            GameObject invaderPrefab = BuildGroundAlienPrefab("AlienInvader", "AlienInvaderModel.glb", EnemyKind.GroundInvader, 0.095f, 72f, 0.135f, 6f, 9, 30, 1.2f, matRunner, matAlienEye, matHpGreen, ref attachedModels);
+            GameObject tankPrefab = BuildGroundAlienPrefab("AlienTank", "AlienBruteModel.glb", EnemyKind.GroundTank, 0.135f, 185f, 0.09f, 13f, 15, 55, 2.2f, matTank, matAlienEye, matHpGreen, ref attachedModels);
+            GameObject bossPrefab = BuildGroundAlienPrefab("AlienBoss", "AlienBruteModel.glb", EnemyKind.GroundBoss, 0.195f, 540f, 0.08f, 22f, 45, 250, 3.5f, matBoss, matAlienEye, matHpGreen, ref attachedModels);
+            GameObject saucerPrefab = BuildFlyingSaucerPrefab("FlyingSaucer", "FlyingSaucerModel.glb", EnemyKind.FlyingSaucer, 0.095f, 55f, 0.155f, 6f, 10, 35, matSaucer, matSaucerDome, matHpGreen, ref attachedModels);
+            GameObject armoredSaucerPrefab = BuildFlyingSaucerPrefab("ArmoredSaucer", "ArmoredSaucerModel.glb", EnemyKind.ArmoredSaucer, 0.115f, 125f, 0.13f, 13f, 16, 65, matBoss, matSaucerDome, matHpGreen, ref attachedModels);
 
             GameObject surfacePortalPrefab = BuildPortalPrefab("SurfacePortal", "SurfacePortalModel.glb", PortalKind.Surface, matSurfacePortal, matDarkMetal, ref attachedModels);
             GameObject wallPortalPrefab = BuildPortalPrefab("WallPortal", "WallPortalModel.glb", PortalKind.Wall, matWallPortal, matDarkMetal, ref attachedModels);
@@ -340,9 +340,6 @@ namespace AlienDefenseMR.Editor
         {
             var root = new GameObject("CoreFlag");
 
-            CreatePrimitiveChild(root.transform, "PlayZoneDisc", PrimitiveType.Cylinder,
-                new Vector3(0, 0.002f, 0), new Vector3(1.1f, 0.001f, 1.1f), matZone, false);
-
             GameObject model = TryAttachNormalizedModel(root.transform, "CoreFlagModel.glb", 0.21f, ref attached);
             Transform crystalTransform = null;
             Renderer coreRenderer = null;
@@ -366,7 +363,7 @@ namespace AlienDefenseMR.Editor
                 coreRenderer = crystal.GetComponent<Renderer>();
             }
 
-            var hpFill = CreateHealthBar(root.transform, 0.24f, 0.12f, matHp);
+            Transform hpFill = null;
             BuildCommandDeskHUDChild(root.transform);
 
             var col = root.AddComponent<BoxCollider>();
@@ -401,7 +398,17 @@ namespace AlienDefenseMR.Editor
             bgRect.anchorMax = Vector2.one;
             bgRect.offsetMin = Vector2.zero;
             bgRect.offsetMax = Vector2.zero;
-            bg.AddComponent<Image>().color = new Color(0.04f, 0.1f, 0.18f, 0.82f);
+            var hudBgImg = bg.AddComponent<Image>();
+            hudBgImg.color = Color.white;
+            if (s_HoloPanelSprite != null)
+            {
+                hudBgImg.sprite = s_HoloPanelSprite;
+                hudBgImg.type = Image.Type.Sliced;
+            }
+            else
+            {
+                hudBgImg.color = new Color(0.04f, 0.1f, 0.18f, 0.88f);
+            }
 
             var vlg = bg.AddComponent<VerticalLayoutGroup>();
             vlg.padding = new RectOffset(14, 14, 10, 10);
@@ -452,7 +459,8 @@ namespace AlienDefenseMR.Editor
             var shield = CreatePrimitiveChild(root.transform, "EnergyBarrier", PrimitiveType.Cube,
                 new Vector3(0, 0.048f, 0), new Vector3(0.115f, 0.055f, 0.022f), matEnergy, false);
 
-            var hpFill = CreateHealthBar(root.transform, 0.095f, 0.09f, matHp);
+            // Removed primitive HealthBar on DefenseWall; shield barrier tints cyan -> amber -> crimson with damage
+            Transform hpFill = null;
 
             var col = root.AddComponent<BoxCollider>();
             col.center = new Vector3(0, 0.04f, 0);
@@ -1284,6 +1292,10 @@ namespace AlienDefenseMR.Editor
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
+            var cardLe = go.AddComponent<LayoutElement>();
+            cardLe.minWidth = 140f;
+            cardLe.preferredWidth = 165f;
+            cardLe.flexibleWidth = 1f;
             var bg = go.AddComponent<Image>();
             bg.color = Color.white;
             if (s_HoloCardSprite != null)
@@ -1371,8 +1383,8 @@ namespace AlienDefenseMR.Editor
 
         static void BuildDefenseMenuCanvas(SurfacePlacementController placement)
         {
-            var canvasGo = CreateWorldCanvas("DefenseMenuCanvas", new Vector3(0f, 1.25f, 0.6f), new Vector2(920f, 575f));
-            var panel = CreatePanel(canvasGo.transform, "MenuPanel", Color.white, 22, 12f);
+            var canvasGo = CreateWorldCanvas("DefenseMenuCanvas", new Vector3(0f, 1.25f, 0.6f), new Vector2(920f, 610f));
+            var panel = CreatePanel(canvasGo.transform, "MenuPanel", Color.white, 22, 11f);
 
             CreateLabel(panel.transform, "Title", "ГОЛОГРАММА ПОСТРОЕК", 26, FontStyles.Bold, new Color(0.35f, 0.96f, 1f), 34f);
 
@@ -1399,7 +1411,7 @@ namespace AlienDefenseMR.Editor
 
             var row1 = CreateHorizontalRow(panel.transform, "DefenseRow1", 148f);
             Button btnCore = CreateIconCardButton(row1.transform, "BtnCore", "Ядро", "БАЗА", "Icon_CoreFlag.png", new Color(0.25f, 0.92f, 1f));
-            Button btnWall = CreateIconCardButton(row1.transform, "BtnWall", "Стена", "25 рес.", null, new Color(0.35f, 0.78f, 1f));
+            Button btnWall = CreateIconCardButton(row1.transform, "BtnWall", "Стена", "25 рес.", "Icon_DefenseWall.png", new Color(0.35f, 0.78f, 1f));
             Button btnMarine = CreateIconCardButton(row1.transform, "BtnMarine", "Солдат", "45 рес.", "Icon_SpaceMarine.png", new Color(0.38f, 0.72f, 1f));
             Button btnCannon = CreateIconCardButton(row1.transform, "BtnCannon", "Пушка", "65 рес.", "Icon_CannonTurret.png", new Color(1f, 0.68f, 0.22f));
             Button btnEngineer = CreateIconCardButton(row1.transform, "BtnEngineer", "Инженер", "85 рес.", "Icon_SpaceEngineer.png", new Color(0.25f, 0.95f, 0.55f));
@@ -1409,19 +1421,22 @@ namespace AlienDefenseMR.Editor
             Button btnSniper = CreateIconCardButton(row2.transform, "BtnSniper", "Снайпер", "145 рес.", "Icon_SniperTrooper.png", new Color(0.72f, 0.55f, 1f));
             Button btnLaser = CreateIconCardButton(row2.transform, "BtnLaser", "Лазер", "165 рес.", "Icon_LaserTower.png", new Color(1f, 0.3f, 0.45f));
             Button btnRocket = CreateIconCardButton(row2.transform, "BtnRocket", "Ракетница", "220 рес.", "Icon_RocketLauncher.png", new Color(1f, 0.5f, 0.2f));
-            Button btnCombat = CreateIconCardButton(row2.transform, "BtnCombat", "Отмена", "СБРОС ВЫБОРА", null, new Color(0.95f, 0.45f, 0.45f));
+            Button btnCombat = CreateIconCardButton(row2.transform, "BtnCombat", "Отмена", "СБРОС ВЫБОРА", "Icon_Cancel.png", new Color(0.95f, 0.45f, 0.45f));
 
-            var row3 = CreateHorizontalRow(panel.transform, "ActionRow", 66f);
-            Button btnStart = CreateButton(row3.transform, "BtnReady", "ГОТОВО — ЗАПУСТИТЬ ИГРУ", new Color(0.08f, 0.74f, 0.42f, 0.96f));
-            Button btnRestart = CreateButton(row3.transform, "BtnRestart", "Сбросить", new Color(0.22f, 0.25f, 0.35f, 0.92f));
+            var row3 = CreateHorizontalRow(panel.transform, "ActionRow", 62f);
+            Button btnStart = CreateButton(row3.transform, "BtnReady", "ГОТОВО — ЗАПУСТИТЬ ВОЛНУ", new Color(0.08f, 0.74f, 0.42f, 0.96f));
+            Button btnSell = CreateButton(row3.transform, "BtnSell", "Удалить (+возврат)", new Color(0.78f, 0.34f, 0.14f, 0.94f));
+            Button btnRestart = CreateButton(row3.transform, "BtnRestart", "Сбросить всё", new Color(0.22f, 0.25f, 0.35f, 0.92f));
 
-            // Compact glowing wrist toggle button hovering over left hand whenever hologram is closed
+            CreateLabel(panel.transform, "ControlsHint", "Триггер — поставить / удалить  |  Grip — схватить тарелку или переставить постройку  |  X / Y / B — меню", 14, FontStyles.Normal, new Color(0.68f, 0.85f, 0.96f), 22f);
+
+            // Larger glowing wrist toggle button hovering over left hand whenever hologram is closed
             var wristRoot = new GameObject("WristTogglePill");
             wristRoot.transform.SetParent(canvasGo.transform, false);
             var wr = wristRoot.AddComponent<RectTransform>();
-            wr.sizeDelta = new Vector2(260f, 76f);
+            wr.sizeDelta = new Vector2(320f, 88f);
             wr.anchoredPosition = Vector2.zero;
-            Button btnWrist = CreateSizedButton(wristRoot.transform, "BtnOpenHolo", "ПОСТРОЙКИ", new Color(0.08f, 0.56f, 0.85f, 0.92f), 76f);
+            Button btnWrist = CreateSizedButton(wristRoot.transform, "BtnOpenHolo", "ПОСТРОЙКИ", new Color(0.08f, 0.56f, 0.85f, 0.94f), 88f);
             var bwr = btnWrist.GetComponent<RectTransform>();
             bwr.anchorMin = Vector2.zero;
             bwr.anchorMax = Vector2.one;
@@ -1447,6 +1462,7 @@ namespace AlienDefenseMR.Editor
             soMenu.FindProperty("rocketButton").objectReferenceValue = btnRocket;
             soMenu.FindProperty("combatModeButton").objectReferenceValue = btnCombat;
             soMenu.FindProperty("startWaveButton").objectReferenceValue = btnStart;
+            soMenu.FindProperty("sellModeButton").objectReferenceValue = btnSell;
             soMenu.FindProperty("restartButton").objectReferenceValue = btnRestart;
             soMenu.FindProperty("placementController").objectReferenceValue = placement;
             soMenu.ApplyModifiedPropertiesWithoutUndo();
@@ -1454,10 +1470,14 @@ namespace AlienDefenseMR.Editor
 
         static void BuildEndGameCanvas()
         {
-            var canvasGo = CreateWorldCanvas("EndGameCanvas", new Vector3(0, 1.38f, 0.8f), new Vector2(520f, 340f));
-            var panel = CreatePanel(canvasGo.transform, "EndPanel", new Color(0.05f, 0.08f, 0.14f, 0.94f));
+            var canvasGo = CreateWorldCanvas("EndGameCanvas", new Vector3(0, 1.38f, 0.8f), new Vector2(540f, 360f));
+            var panel = CreatePanel(canvasGo.transform, "EndPanel", Color.white, 28, 14f);
 
-            TMP_Text title = CreateLabel(panel.transform, "ResultTitle", "ИТОГИ ИГРЫ", 36, FontStyles.Bold, Color.white, 50f);
+            TMP_Text title = CreateLabel(panel.transform, "ResultTitle", "ИТОГИ ИГРЫ", 38, FontStyles.Bold, new Color(0.35f, 0.96f, 1f), 50f);
+            var endDiv = new GameObject("Divider");
+            endDiv.transform.SetParent(panel.transform, false);
+            endDiv.AddComponent<RectTransform>().sizeDelta = new Vector2(0, 3f);
+            endDiv.AddComponent<Image>().color = new Color(0.25f, 0.88f, 1f, 0.55f);
             TMP_Text summary = CreateLabel(panel.transform, "SummaryText", "Пройдено волн: 0/10\nУничтожено врагов: 0", 22, FontStyles.Normal, Color.white, 110f);
 
             var row = CreateHorizontalRow(panel.transform, "EndButtons", 64f);

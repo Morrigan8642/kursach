@@ -37,6 +37,7 @@ namespace AlienDefenseMR
 
             var proj = Instantiate(projectilePrefab, spawnPos, spawnRot);
             proj.Launch(target, damage);
+            SfxManager.PlayCannon(spawnPos);
         }
     }
 }

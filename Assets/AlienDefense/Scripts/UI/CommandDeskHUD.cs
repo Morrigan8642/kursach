@@ -61,11 +61,24 @@ namespace AlienDefenseMR
                 }
                 else if (gm.CurrentPhase == GamePhase.WaveInProgress)
                 {
-                    phaseTimerOrEnemiesText.text = $"ВРАГОВ ОСТАЛОСЬ: {gm.RemainingEnemies}";
+                    if (gm.IsWaveTelegraphing)
+                    {
+                        int sec = Mathf.CeilToInt(gm.InvasionCountdown);
+                        phaseTimerOrEnemiesText.text = $"ТРЕВОГА! ВТОРЖЕНИЕ ЧЕРЕЗ {sec} С...";
+                        phaseTimerOrEnemiesText.color = Mathf.Sin(Time.time * 10f) > 0f
+                            ? new Color(1f, 0.3f, 0.25f)
+                            : new Color(1f, 0.85f, 0.2f);
+                    }
+                    else
+                    {
+                        phaseTimerOrEnemiesText.text = $"ВРАГОВ ОСТАЛОСЬ: {gm.RemainingEnemies}";
+                        phaseTimerOrEnemiesText.color = Color.white;
+                    }
                 }
                 else
                 {
                     phaseTimerOrEnemiesText.text = gm.CurrentPhase == GamePhase.Victory ? "ПОБЕДА!" : "БОЙ ОКОНЧЕН";
+                    phaseTimerOrEnemiesText.color = Color.white;
                 }
             }
         }

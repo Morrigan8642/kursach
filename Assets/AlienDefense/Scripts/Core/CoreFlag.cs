@@ -10,7 +10,7 @@ namespace AlienDefenseMR
     public class CoreFlag : MonoBehaviour
     {
         [Header("Health")]
-        [SerializeField] float maxHealth = 100f;
+        [SerializeField] float maxHealth = 150f;
 
         [Header("Visuals")]
         [SerializeField] Transform rotatingCrystal;

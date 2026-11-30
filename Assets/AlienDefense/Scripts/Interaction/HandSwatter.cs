@@ -203,32 +203,7 @@ namespace AlienDefenseMR
 
         void SpawnHitFlash(Vector3 pos)
         {
-            var fx = new GameObject("HitFlash");
-            fx.transform.position = pos;
-            var ps = fx.AddComponent<ParticleSystem>();
-            var main = ps.main;
-            main.duration = 0.2f;
-            main.loop = false;
-            main.startLifetime = 0.18f;
-            main.startSpeed = 0.9f;
-            main.startSize = 0.022f;
-            main.startColor = new Color(1f, 0.92f, 0.3f);
-            main.stopAction = ParticleSystemStopAction.Destroy;
-
-            var emission = ps.emission;
-            emission.enabled = true;
-            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 10) });
-
-            var shape = ps.shape;
-            shape.shapeType = ParticleSystemShapeType.Sphere;
-            shape.radius = 0.02f;
-
-            var renderer = ps.GetComponent<ParticleSystemRenderer>();
-            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default");
-            if (shader != null)
-                renderer.material = new Material(shader);
-
-            ps.Play();
+            VfxHelper.SpawnSciFiExplosion(pos, new Color(1f, 0.92f, 0.35f), new Color(1f, 0.45f, 0.1f), 0.85f, 18);
         }
 
         void CheckTrackingWarning(bool anyHandOrControllerTracked)

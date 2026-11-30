@@ -41,6 +41,7 @@ namespace AlienDefenseMR
                 }
 
                 currentTarget.TakeDamage(damagePerSecond * Time.deltaTime);
+                SfxManager.PlayLaser(start);
             }
             else if (beamLine != null && beamLine.enabled)
             {

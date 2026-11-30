@@ -133,38 +133,42 @@ namespace AlienDefenseMR
 
         protected void SpawnDeathBurst()
         {
-            var fx = new GameObject("DeathBurst");
-            fx.transform.position = transform.position;
-            var ps = fx.AddComponent<ParticleSystem>();
-            var main = ps.main;
-            main.duration = 0.4f;
-            main.loop = false;
-            main.startLifetime = 0.35f;
-            main.startSpeed = 0.65f;
-            main.startSize = enemyKind == EnemyKind.GroundBoss ? 0.045f : 0.025f;
-            main.startColor = enemyKind switch
+            Color primary;
+            Color secondary;
+            float scale = 1.0f;
+            int sparks = 26;
+
+            switch (enemyKind)
             {
-                EnemyKind.FlyingSaucer => new Color(1f, 0.45f, 0.1f),
-                EnemyKind.GroundBoss => new Color(1f, 0.1f, 0.45f),
-                EnemyKind.GroundTank => new Color(0.65f, 0.25f, 1f),
-                _ => new Color(0.2f, 1f, 0.35f)
-            };
-            main.stopAction = ParticleSystemStopAction.Destroy;
+                case EnemyKind.FlyingSaucer:
+                case EnemyKind.ArmoredSaucer:
+                    primary = new Color(1f, 0.62f, 0.12f);
+                    secondary = new Color(1f, 0.18f, 0.05f);
+                    scale = 1.25f;
+                    sparks = 32;
+                    break;
+                case EnemyKind.GroundBoss:
+                    primary = new Color(1f, 0.15f, 0.55f);
+                    secondary = new Color(0.55f, 0.1f, 1f);
+                    scale = 1.85f;
+                    sparks = 45;
+                    break;
+                case EnemyKind.GroundTank:
+                    primary = new Color(0.75f, 0.3f, 1f);
+                    secondary = new Color(0.3f, 0.1f, 0.9f);
+                    scale = 1.3f;
+                    sparks = 30;
+                    break;
+                default:
+                    primary = new Color(0.3f, 1f, 0.45f);
+                    secondary = new Color(0.1f, 0.85f, 0.95f);
+                    scale = 0.95f;
+                    sparks = 22;
+                    break;
+            }
 
-            var emission = ps.emission;
-            emission.enabled = true;
-            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, enemyKind == EnemyKind.GroundBoss ? 26 : 14) });
-
-            var shape = ps.shape;
-            shape.shapeType = ParticleSystemShapeType.Sphere;
-            shape.radius = 0.03f;
-
-            var renderer = ps.GetComponent<ParticleSystemRenderer>();
-            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default");
-            if (shader != null)
-                renderer.material = new Material(shader);
-
-            ps.Play();
+            VfxHelper.SpawnSciFiExplosion(transform.position + Vector3.up * 0.03f, primary, secondary, scale, sparks);
+            SfxManager.PlayExplosion(transform.position);
         }
 
         void RestoreColor()

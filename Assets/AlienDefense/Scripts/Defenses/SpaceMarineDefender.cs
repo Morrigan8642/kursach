@@ -49,6 +49,7 @@ namespace AlienDefenseMR
             Quaternion spawnRot = firePoint != null ? firePoint.rotation : transform.rotation;
             var bolt = Instantiate(boltPrefab, spawnPos, spawnRot);
             bolt.Launch(target, damage);
+            SfxManager.PlayMarine(spawnPos);
         }
     }
 }

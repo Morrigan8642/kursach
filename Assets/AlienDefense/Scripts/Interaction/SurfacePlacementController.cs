@@ -47,12 +47,14 @@ namespace AlienDefenseMR
         LineRenderer aimLine;
         LineRenderer tableBorderLine;
         readonly List<ARRaycastHit> arHits = new();
+        readonly Dictionary<GameObject, int> defenseCosts = new();
 
         // Native OpenXR InputSystem actions using exact XRI usage bindings
         InputAction placeTriggerAction;
         InputAction placeButtonAction;
         InputAction cancelPlaceAction;
         InputAction rightStickAction;
+        InputAction leftStickAction;
         XRBaseInteractor rightInteractor;
 
         bool prevLegacyTrigger;
@@ -85,6 +87,11 @@ namespace AlienDefenseMR
             rightStickAction.AddBinding("<XRController>{RightHand}/{Primary2DAxis}");
             rightStickAction.AddBinding("<XRController>{RightHand}/thumbstick");
             rightStickAction.Enable();
+
+            leftStickAction = new InputAction("XRLeftStick", InputActionType.Value);
+            leftStickAction.AddBinding("<XRController>{LeftHand}/{Primary2DAxis}");
+            leftStickAction.AddBinding("<XRController>{LeftHand}/thumbstick");
+            leftStickAction.Enable();
         }
 
         void OnDisable()
@@ -97,6 +104,8 @@ namespace AlienDefenseMR
             cancelPlaceAction?.Dispose();
             rightStickAction?.Disable();
             rightStickAction?.Dispose();
+            leftStickAction?.Disable();
+            leftStickAction?.Dispose();
         }
 
         void Start()
@@ -121,6 +130,7 @@ namespace AlienDefenseMR
             if (boundingBoxManager == null)
                 boundingBoxManager = FindAnyObjectByType<ARBoundingBoxManager>();
 
+            UpdateTableZoneLiveAdjust();
             UpdateTableBorderVisual();
 
             if (SelectedItem == PlacementItemType.None || DefenseMenuUI.IsAnyMenuOpen)
@@ -158,6 +168,14 @@ namespace AlienDefenseMR
             }
 
             Ray aimRay = GetAimRay();
+
+            if (SelectedItem == PlacementItemType.DeleteMode)
+            {
+                SetGhostVisible(false);
+                HandleDeleteMode(aimRay);
+                return;
+            }
+
             bool hasHit = TryGetSurfaceHit(aimRay, out Vector3 hitPos, out Vector3 hitNormal, out Bounds? surfaceBounds, out TableZone? tableZone);
             bool valid = hasHit && IsPlacementValid(hitPos, hitNormal);
 
@@ -165,7 +183,7 @@ namespace AlienDefenseMR
             {
                 SetGhostVisible(true);
                 ghostInstance.transform.position = hitPos + Vector3.up * 0.008f;
-                ghostInstance.transform.rotation = Quaternion.identity;
+                ghostInstance.transform.rotation = GetPlacementRotation(SelectedItem, hitPos);
                 ApplyGhostMaterial(valid);
 
                 if (aimLine != null && XRSettings.isDeviceActive)
@@ -210,6 +228,39 @@ namespace AlienDefenseMR
             return null;
         }
 
+        void UpdateTableZoneLiveAdjust()
+        {
+            if (GameManager.Instance == null || !GameManager.Instance.ActiveTableZone.HasValue) return;
+            if (GameManager.Instance.CurrentPhase != GamePhase.Preparation || DefenseMenuUI.IsAnyMenuOpen) return;
+
+            Vector2 lStick = leftStickAction != null ? leftStickAction.ReadValue<Vector2>() : Vector2.zero;
+            Vector2 rStick = rightStickAction != null ? rightStickAction.ReadValue<Vector2>() : Vector2.zero;
+
+            bool changed = false;
+            TableZone tz = GameManager.Instance.ActiveTableZone.Value;
+
+            // Left Stick resizes the rectangular desk play zone smoothly to fit ANY table!
+            if (Mathf.Abs(lStick.x) > 0.25f)
+            {
+                tz.size.x = Mathf.Clamp(tz.size.x + lStick.x * 0.55f * Time.deltaTime, 0.50f, 2.40f);
+                changed = true;
+            }
+            if (Mathf.Abs(lStick.y) > 0.25f)
+            {
+                tz.size.y = Mathf.Clamp(tz.size.y + lStick.y * 0.55f * Time.deltaTime, 0.40f, 1.80f);
+                changed = true;
+            }
+            // Right Stick X rotates the rectangular desk alignment smoothly!
+            if (Mathf.Abs(rStick.x) > 0.25f)
+            {
+                tz.rotation = Quaternion.Euler(0f, tz.rotation.eulerAngles.y + rStick.x * 55f * Time.deltaTime, 0f);
+                changed = true;
+            }
+
+            if (changed)
+                GameManager.Instance.UpdateActiveTableZone(tz);
+        }
+
         void UpdateManualHeightAdjust()
         {
             Vector2 stick = rightStickAction != null ? rightStickAction.ReadValue<Vector2>() : Vector2.zero;
@@ -228,6 +279,7 @@ namespace AlienDefenseMR
                 if (coreFlagPrefab == null) return;
                 var core = Instantiate(coreFlagPrefab, position, Quaternion.identity);
                 GameManager.Instance.RegisterCore(core, surfaceBounds, tableZone);
+                SfxManager.PlayBuildPlace(position);
                 return;
             }
 
@@ -240,8 +292,81 @@ namespace AlienDefenseMR
                 return;
             }
 
-            var defense = Instantiate(cfg.prefab, position, Quaternion.identity);
+            Quaternion rot = GetPlacementRotation(SelectedItem, position);
+            var defense = Instantiate(cfg.prefab, position, rot);
+            defenseCosts[defense] = cfg.cost;
             GameManager.Instance.RegisterDefense(defense);
+            SfxManager.PlayBuildPlace(position);
+            ignorePlaceUntilTime = Time.time + 0.25f;
+        }
+
+        Quaternion GetPlacementRotation(PlacementItemType itemType, Vector3 position)
+        {
+            if (itemType == PlacementItemType.DefenseWall &&
+                GameManager.Instance != null && GameManager.Instance.ActiveCore != null)
+            {
+                Vector3 outward = position - GameManager.Instance.ActiveCore.transform.position;
+                outward.y = 0f;
+                if (outward.sqrMagnitude > 0.001f)
+                    return Quaternion.LookRotation(outward.normalized, Vector3.up);
+            }
+            return Quaternion.identity;
+        }
+
+        void HandleDeleteMode(Ray aimRay)
+        {
+            GameObject hovered = FindDefenseAlongRay(aimRay);
+
+            if (aimLine != null)
+            {
+                aimLine.enabled = true;
+                aimLine.SetPosition(0, aimRay.origin);
+                Vector3 endPt = hovered != null
+                    ? hovered.transform.position + Vector3.up * 0.05f
+                    : aimRay.origin + aimRay.direction * 1.4f;
+                aimLine.SetPosition(1, endPt);
+                Color c = hovered != null
+                    ? new Color(1f, 0.25f, 0.15f, 0.95f)
+                    : new Color(1f, 0.65f, 0.15f, 0.75f);
+                aimLine.startColor = c;
+                aimLine.endColor = c;
+            }
+
+            if (hovered != null && WasPlaceInputPressedThisFrame() && GameManager.Instance != null)
+            {
+                int baseCost = defenseCosts.TryGetValue(hovered, out int c) ? c : 25;
+                defenseCosts.Remove(hovered);
+                bool fullRefund = GameManager.Instance.CurrentPhase == GamePhase.Preparation;
+                int refund = fullRefund ? baseCost : Mathf.RoundToInt(baseCost * 0.5f);
+                GameManager.Instance.RemoveAndRefundDefense(hovered, refund);
+                GameManager.Instance.Notify($"Постройка удалена (+{refund} рес.)");
+                ignorePlaceUntilTime = Time.time + 0.30f;
+            }
+        }
+
+        GameObject FindDefenseAlongRay(Ray ray)
+        {
+            if (GameManager.Instance == null) return null;
+            GameObject best = null;
+            float bestPerpDist = 0.11f;
+            var defenses = GameManager.Instance.SpawnedDefenses;
+            for (int i = 0; i < defenses.Count; i++)
+            {
+                var def = defenses[i];
+                if (def == null) continue;
+                Vector3 target = def.transform.position + Vector3.up * 0.05f;
+                Vector3 toDef = target - ray.origin;
+                float along = Vector3.Dot(toDef, ray.direction);
+                if (along < 0.08f || along > maxPlacementDistance) continue;
+                Vector3 closest = ray.origin + ray.direction * along;
+                float perp = Vector3.Distance(closest, target);
+                if (perp < bestPerpDist)
+                {
+                    bestPerpDist = perp;
+                    best = def;
+                }
+            }
+            return best;
         }
 
         public bool IsPositionValidForDefense(Vector3 pos, GameObject ignoreDefense = null)
@@ -383,11 +508,11 @@ namespace AlienDefenseMR
                 Vector3 pt = aimRay.GetPoint(enter);
                 hitPos = pt;
                 hitNormal = Vector3.up;
-                surfaceBounds = new Bounds(pt, new Vector3(1.25f, 0.05f, 0.80f));
+                surfaceBounds = new Bounds(pt, new Vector3(0.95f, 0.05f, 0.60f));
                 Quaternion yaw = Camera.main != null
                     ? Quaternion.Euler(0f, Camera.main.transform.eulerAngles.y, 0f)
                     : Quaternion.identity;
-                tableZone = new TableZone(pt, yaw, new Vector2(1.25f, 0.80f));
+                tableZone = new TableZone(pt, yaw, new Vector2(0.95f, 0.60f));
                 return true;
             }
 
@@ -616,8 +741,8 @@ namespace AlienDefenseMR
             tableBorderLine = go.AddComponent<LineRenderer>();
             tableBorderLine.positionCount = 4;
             tableBorderLine.loop = true;
-            tableBorderLine.startWidth = 0.007f;
-            tableBorderLine.endWidth = 0.007f;
+            tableBorderLine.startWidth = 0.004f;
+            tableBorderLine.endWidth = 0.004f;
             tableBorderLine.useWorldSpace = true;
             var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
             if (shader != null)

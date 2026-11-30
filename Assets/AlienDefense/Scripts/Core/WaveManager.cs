@@ -23,12 +23,15 @@ namespace AlienDefenseMR
         [SerializeField] PortalManager portalManager;
 
         [Header("Wave Pacing")]
-        [SerializeField] float baseSpawnInterval = 1.65f;
-        [SerializeField] float minSpawnInterval = 0.65f;
+        [SerializeField] float baseSpawnInterval = 1.85f;
+        [SerializeField] float minSpawnInterval = 0.72f;
+        [SerializeField] float portalWarningDuration = 5.0f;
 
         public int CurrentWave { get; private set; }
         public int ActiveEnemyCount => activeEnemies.Count;
         public int RemainingEnemies => pendingToSpawn + activeEnemies.Count;
+        public float InvasionCountdown { get; private set; }
+        public bool IsTelegraphing => InvasionCountdown > 0.01f;
 
         readonly List<EnemyBase> activeEnemies = new();
         int pendingToSpawn;
@@ -61,20 +64,21 @@ namespace AlienDefenseMR
             }
             activeEnemies.Clear();
             pendingToSpawn = 0;
+            InvasionCountdown = 0f;
             CurrentWave = 0;
         }
 
         IEnumerator RunWaveCoroutine(int waveNumber, Action<int> onWaveCleared)
         {
-            int runnerCount = 2 + waveNumber;
-            int invaderCount = 2 + waveNumber;
+            int runnerCount = 1 + waveNumber;
+            int invaderCount = 1 + waveNumber;
             int tankCount = waveNumber >= 2 ? 1 + (waveNumber / 2) : 0;
-            int saucerCount = 1 + (waveNumber + 1) / 2;
+            int saucerCount = waveNumber == 1 ? 1 : 1 + (waveNumber / 2);
             int armoredSaucerCount = waveNumber >= 3 ? (waveNumber - 1) / 2 : 0;
             bool includeBoss = (waveNumber == 5 || waveNumber == 10);
 
             float interval = Mathf.Max(minSpawnInterval, baseSpawnInterval - (waveNumber - 1) * 0.11f);
-            float healthMult = 1f + (waveNumber - 1) * 0.18f;
+            float healthMult = 1f + (waveNumber - 1) * 0.16f;
             float speedMult = 1f + (waveNumber - 1) * 0.04f;
 
             List<EnemyKind> queue = new();
@@ -94,6 +98,38 @@ namespace AlienDefenseMR
                 queue.Add(EnemyKind.GroundBoss);
 
             pendingToSpawn = queue.Count;
+
+            // 5-second Portal Telegraphing & Invasion Countdown so the player sees the rift + route preview!
+            InvasionCountdown = portalWarningDuration;
+            int lastAnnouncedSec = -1;
+            while (InvasionCountdown > 0f)
+            {
+                if (GameManager.Instance == null || GameManager.Instance.CurrentPhase != GamePhase.WaveInProgress)
+                {
+                    InvasionCountdown = 0f;
+                    pendingToSpawn = 0;
+                    yield break;
+                }
+
+                int sec = Mathf.CeilToInt(InvasionCountdown);
+                if (sec != lastAnnouncedSec && sec > 0)
+                {
+                    lastAnnouncedSec = sec;
+                    SfxManager.PlayCountdownTick(sec == 1);
+                    GameManager.Instance.Notify($"ТРЕВОГА! Разлом открыт — вторжение через {sec} с...");
+                }
+
+                InvasionCountdown -= Time.deltaTime;
+                yield return null;
+            }
+            InvasionCountdown = 0f;
+
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.Notify(includeBoss
+                    ? $"ВОЛНА {waveNumber}/{GameManager.Instance.TotalWaves}: ВНИМАНИЕ — ИДЁТ БОСС!"
+                    : $"Волна {waveNumber}/{GameManager.Instance.TotalWaves}: Вторжение началось!");
+            }
 
             foreach (var kind in queue)
             {
