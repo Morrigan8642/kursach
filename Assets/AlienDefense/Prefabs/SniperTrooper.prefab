@@ -194,8 +194,8 @@ MonoBehaviour:
   targetGroundOnly: 1
   turretHead: {fileID: 387034555341908195}
   firePoint: {fileID: 2798488638842077546}
-  fireRate: 0.65
-  damage: 48
+  fireRate: 0.5
+  damage: 28
   tracerLine: {fileID: 8257083754934248145}
 --- !u!1 &6611773814546445876
 GameObject:

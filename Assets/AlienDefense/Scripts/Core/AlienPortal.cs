@@ -34,7 +34,27 @@ namespace AlienDefenseMR
 
         void Start()
         {
+            ForceDoubleSidedMaterials();
             CreateAmbientParticles();
+        }
+
+        void ForceDoubleSidedMaterials()
+        {
+            foreach (var r in GetComponentsInChildren<Renderer>(true))
+            {
+                if (r == null) continue;
+                var mats = r.materials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    var m = mats[i];
+                    if (m == null) continue;
+                    if (m.HasProperty("_Cull"))
+                        m.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Off);
+                    if (m.HasProperty("_CullMode"))
+                        m.SetInt("_CullMode", (int)UnityEngine.Rendering.CullMode.Off);
+                    m.doubleSidedGI = true;
+                }
+            }
         }
 
         public void Configure(PortalKind kind)

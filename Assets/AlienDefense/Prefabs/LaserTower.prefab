@@ -193,7 +193,7 @@ MonoBehaviour:
   targetGroundOnly: 1
   turretHead: {fileID: 1517325302519330567}
   firePoint: {fileID: 1517325302519330567}
-  damagePerSecond: 28
+  damagePerSecond: 16
   beamLine: {fileID: 2516438336659624443}
 --- !u!1 &8212087068638677133
 GameObject:

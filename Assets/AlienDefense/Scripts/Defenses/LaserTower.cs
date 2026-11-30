@@ -8,7 +8,7 @@ namespace AlienDefenseMR
     public class LaserTower : TurretBase
     {
         [Header("Laser Stats")]
-        [SerializeField] float damagePerSecond = 28f;
+        [SerializeField] float damagePerSecond = 16f;
         [SerializeField] LineRenderer beamLine;
 
         void Awake()

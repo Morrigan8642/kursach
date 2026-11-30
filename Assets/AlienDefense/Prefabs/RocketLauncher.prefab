@@ -106,8 +106,8 @@ MonoBehaviour:
   turretHead: {fileID: 9104987221024366498}
   firePoint: {fileID: 1064728001484017869}
   rocketPrefab: {fileID: 336788967080754798, guid: b68483cf4dc8c384ea7383b0e067ea45, type: 3}
-  fireRate: 0.55
-  splashDamage: 42
+  fireRate: 0.42
+  splashDamage: 24
 --- !u!1 &6130502627861863943
 GameObject:
   m_ObjectHideFlags: 0

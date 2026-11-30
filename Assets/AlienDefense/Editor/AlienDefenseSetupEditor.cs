@@ -217,12 +217,12 @@ namespace AlienDefenseMR.Editor
             GameObject engineerPrefab = BuildSpaceEngineerPrefab(matHpGreen, ref attachedModels);
             GameObject sniperPrefab = BuildSniperPrefab(matCore, ref attachedModels);
 
-            GameObject runnerPrefab = BuildGroundAlienPrefab("AlienRunner", "AlienInsectoidModel.glb", EnemyKind.GroundRunner, 0.068f, 28f, 0.19f, 6f, 12, 20, 1.0f, matRunner, matAlienEye, matHpGreen, ref attachedModels);
-            GameObject invaderPrefab = BuildGroundAlienPrefab("AlienInvader", "AlienInvaderModel.glb", EnemyKind.GroundInvader, 0.095f, 45f, 0.14f, 9f, 16, 30, 1.2f, matRunner, matAlienEye, matHpGreen, ref attachedModels);
-            GameObject tankPrefab = BuildGroundAlienPrefab("AlienTank", "AlienBruteModel.glb", EnemyKind.GroundTank, 0.135f, 110f, 0.09f, 15f, 28, 55, 2.2f, matTank, matAlienEye, matHpGreen, ref attachedModels);
-            GameObject bossPrefab = BuildGroundAlienPrefab("AlienBoss", "AlienBruteModel.glb", EnemyKind.GroundBoss, 0.195f, 340f, 0.08f, 24f, 100, 250, 3.5f, matBoss, matAlienEye, matHpGreen, ref attachedModels);
-            GameObject saucerPrefab = BuildFlyingSaucerPrefab("FlyingSaucer", "FlyingSaucerModel.glb", EnemyKind.FlyingSaucer, 0.095f, 40f, 0.16f, 10f, 20, 35, matSaucer, matSaucerDome, matHpGreen, ref attachedModels);
-            GameObject armoredSaucerPrefab = BuildFlyingSaucerPrefab("ArmoredSaucer", "ArmoredSaucerModel.glb", EnemyKind.ArmoredSaucer, 0.115f, 85f, 0.13f, 16f, 35, 65, matBoss, matSaucerDome, matHpGreen, ref attachedModels);
+            GameObject runnerPrefab = BuildGroundAlienPrefab("AlienRunner", "AlienInsectoidModel.glb", EnemyKind.GroundRunner, 0.068f, 52f, 0.18f, 6f, 5, 20, 1.0f, matRunner, matAlienEye, matHpGreen, ref attachedModels);
+            GameObject invaderPrefab = BuildGroundAlienPrefab("AlienInvader", "AlienInvaderModel.glb", EnemyKind.GroundInvader, 0.095f, 85f, 0.14f, 9f, 8, 30, 1.2f, matRunner, matAlienEye, matHpGreen, ref attachedModels);
+            GameObject tankPrefab = BuildGroundAlienPrefab("AlienTank", "AlienBruteModel.glb", EnemyKind.GroundTank, 0.135f, 195f, 0.09f, 15f, 14, 55, 2.2f, matTank, matAlienEye, matHpGreen, ref attachedModels);
+            GameObject bossPrefab = BuildGroundAlienPrefab("AlienBoss", "AlienBruteModel.glb", EnemyKind.GroundBoss, 0.195f, 580f, 0.08f, 24f, 45, 250, 3.5f, matBoss, matAlienEye, matHpGreen, ref attachedModels);
+            GameObject saucerPrefab = BuildFlyingSaucerPrefab("FlyingSaucer", "FlyingSaucerModel.glb", EnemyKind.FlyingSaucer, 0.095f, 65f, 0.16f, 10f, 9, 35, matSaucer, matSaucerDome, matHpGreen, ref attachedModels);
+            GameObject armoredSaucerPrefab = BuildFlyingSaucerPrefab("ArmoredSaucer", "ArmoredSaucerModel.glb", EnemyKind.ArmoredSaucer, 0.115f, 135f, 0.13f, 16f, 15, 65, matBoss, matSaucerDome, matHpGreen, ref attachedModels);
 
             GameObject surfacePortalPrefab = BuildPortalPrefab("SurfacePortal", "SurfacePortalModel.glb", PortalKind.Surface, matSurfacePortal, matDarkMetal, ref attachedModels);
             GameObject wallPortalPrefab = BuildPortalPrefab("WallPortal", "WallPortalModel.glb", PortalKind.Wall, matWallPortal, matDarkMetal, ref attachedModels);
@@ -997,7 +997,10 @@ namespace AlienDefenseMR.Editor
             var pm = gameRoot.AddComponent<PortalManager>();
             var wm = gameRoot.AddComponent<WaveManager>();
             var placement = gameRoot.AddComponent<SurfacePlacementController>();
-            gameRoot.AddComponent<HandSwatter>();
+            var swatter = gameRoot.AddComponent<HandSwatter>();
+            var soSwat = new SerializedObject(swatter);
+            soSwat.FindProperty("comicBoomSprite").objectReferenceValue = LoadBuildingIcon("ComicBoom.png");
+            soSwat.ApplyModifiedPropertiesWithoutUndo();
             var grabber = gameRoot.AddComponent<HandGrabController>();
             var soGrab = new SerializedObject(grabber);
             soGrab.FindProperty("placementController").objectReferenceValue = placement;
@@ -1025,14 +1028,14 @@ namespace AlienDefenseMR.Editor
 
             var configsProp = soPlace.FindProperty("defenseConfigs");
             configsProp.arraySize = 8;
-            SetDefenseConfig(configsProp.GetArrayElementAtIndex(0), PlacementItemType.DefenseWall, "Стена", 20, wallPrefab);
-            SetDefenseConfig(configsProp.GetArrayElementAtIndex(1), PlacementItemType.SpaceMarine, "Солдат", 40, marinePrefab);
-            SetDefenseConfig(configsProp.GetArrayElementAtIndex(2), PlacementItemType.CannonTurret, "Пушка", 50, cannonPrefab);
-            SetDefenseConfig(configsProp.GetArrayElementAtIndex(3), PlacementItemType.SpaceEngineer, "Инженер", 55, engineerPrefab);
-            SetDefenseConfig(configsProp.GetArrayElementAtIndex(4), PlacementItemType.CryoTower, "Крио-башня", 65, cryoPrefab);
-            SetDefenseConfig(configsProp.GetArrayElementAtIndex(5), PlacementItemType.SniperTrooper, "Снайпер", 75, sniperPrefab);
-            SetDefenseConfig(configsProp.GetArrayElementAtIndex(6), PlacementItemType.LaserTower, "Лазер", 80, laserPrefab);
-            SetDefenseConfig(configsProp.GetArrayElementAtIndex(7), PlacementItemType.RocketLauncher, "Ракетница", 95, rocketPrefab);
+            SetDefenseConfig(configsProp.GetArrayElementAtIndex(0), PlacementItemType.DefenseWall, "Стена", 25, wallPrefab);
+            SetDefenseConfig(configsProp.GetArrayElementAtIndex(1), PlacementItemType.SpaceMarine, "Солдат", 45, marinePrefab);
+            SetDefenseConfig(configsProp.GetArrayElementAtIndex(2), PlacementItemType.CannonTurret, "Пушка", 65, cannonPrefab);
+            SetDefenseConfig(configsProp.GetArrayElementAtIndex(3), PlacementItemType.SpaceEngineer, "Инженер", 85, engineerPrefab);
+            SetDefenseConfig(configsProp.GetArrayElementAtIndex(4), PlacementItemType.CryoTower, "Крио-башня", 105, cryoPrefab);
+            SetDefenseConfig(configsProp.GetArrayElementAtIndex(5), PlacementItemType.SniperTrooper, "Снайпер", 145, sniperPrefab);
+            SetDefenseConfig(configsProp.GetArrayElementAtIndex(6), PlacementItemType.LaserTower, "Лазер", 165, laserPrefab);
+            SetDefenseConfig(configsProp.GetArrayElementAtIndex(7), PlacementItemType.RocketLauncher, "Ракетница", 220, rocketPrefab);
             soPlace.ApplyModifiedPropertiesWithoutUndo();
 
             var soGm = new SerializedObject(gm);
@@ -1396,16 +1399,16 @@ namespace AlienDefenseMR.Editor
 
             var row1 = CreateHorizontalRow(panel.transform, "DefenseRow1", 148f);
             Button btnCore = CreateIconCardButton(row1.transform, "BtnCore", "Ядро", "БАЗА", "Icon_CoreFlag.png", new Color(0.25f, 0.92f, 1f));
-            Button btnWall = CreateIconCardButton(row1.transform, "BtnWall", "Стена", "20 рес.", null, new Color(0.35f, 0.78f, 1f));
-            Button btnMarine = CreateIconCardButton(row1.transform, "BtnMarine", "Солдат", "40 рес.", "Icon_SpaceMarine.png", new Color(0.38f, 0.72f, 1f));
-            Button btnCannon = CreateIconCardButton(row1.transform, "BtnCannon", "Пушка", "50 рес.", "Icon_CannonTurret.png", new Color(1f, 0.68f, 0.22f));
-            Button btnEngineer = CreateIconCardButton(row1.transform, "BtnEngineer", "Инженер", "55 рес.", "Icon_SpaceEngineer.png", new Color(0.25f, 0.95f, 0.55f));
+            Button btnWall = CreateIconCardButton(row1.transform, "BtnWall", "Стена", "25 рес.", null, new Color(0.35f, 0.78f, 1f));
+            Button btnMarine = CreateIconCardButton(row1.transform, "BtnMarine", "Солдат", "45 рес.", "Icon_SpaceMarine.png", new Color(0.38f, 0.72f, 1f));
+            Button btnCannon = CreateIconCardButton(row1.transform, "BtnCannon", "Пушка", "65 рес.", "Icon_CannonTurret.png", new Color(1f, 0.68f, 0.22f));
+            Button btnEngineer = CreateIconCardButton(row1.transform, "BtnEngineer", "Инженер", "85 рес.", "Icon_SpaceEngineer.png", new Color(0.25f, 0.95f, 0.55f));
 
             var row2 = CreateHorizontalRow(panel.transform, "DefenseRow2", 148f);
-            Button btnCryo = CreateIconCardButton(row2.transform, "BtnCryo", "Крио", "65 рес.", "Icon_CryoTower.png", new Color(0.35f, 0.9f, 1f));
-            Button btnSniper = CreateIconCardButton(row2.transform, "BtnSniper", "Снайпер", "75 рес.", "Icon_SniperTrooper.png", new Color(0.72f, 0.55f, 1f));
-            Button btnLaser = CreateIconCardButton(row2.transform, "BtnLaser", "Лазер", "80 рес.", "Icon_LaserTower.png", new Color(1f, 0.3f, 0.45f));
-            Button btnRocket = CreateIconCardButton(row2.transform, "BtnRocket", "Ракетница", "95 рес.", "Icon_RocketLauncher.png", new Color(1f, 0.5f, 0.2f));
+            Button btnCryo = CreateIconCardButton(row2.transform, "BtnCryo", "Крио", "105 рес.", "Icon_CryoTower.png", new Color(0.35f, 0.9f, 1f));
+            Button btnSniper = CreateIconCardButton(row2.transform, "BtnSniper", "Снайпер", "145 рес.", "Icon_SniperTrooper.png", new Color(0.72f, 0.55f, 1f));
+            Button btnLaser = CreateIconCardButton(row2.transform, "BtnLaser", "Лазер", "165 рес.", "Icon_LaserTower.png", new Color(1f, 0.3f, 0.45f));
+            Button btnRocket = CreateIconCardButton(row2.transform, "BtnRocket", "Ракетница", "220 рес.", "Icon_RocketLauncher.png", new Color(1f, 0.5f, 0.2f));
             Button btnCombat = CreateIconCardButton(row2.transform, "BtnCombat", "Отмена", "СБРОС ВЫБОРА", null, new Color(0.95f, 0.45f, 0.45f));
 
             var row3 = CreateHorizontalRow(panel.transform, "ActionRow", 66f);

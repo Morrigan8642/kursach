@@ -27,6 +27,9 @@ namespace AlienDefenseMR
         [SerializeField] float sameEnemyHitCooldown = 0.30f;
         [SerializeField] bool enableEditorRightClickHit = true;
 
+        [Header("Visuals")]
+        [SerializeField] Sprite comicBoomSprite;
+
         [Header("Optional Transforms (auto-detected if empty)")]
         [SerializeField] Transform leftHandTransform;
         [SerializeField] Transform rightHandTransform;
@@ -64,6 +67,9 @@ namespace AlienDefenseMR
             audioSource.playOnAwake = false;
             audioSource.spatialBlend = 0f;
             punchClip = CreateProceduralPunchClip();
+
+            if (comicBoomSprite != null)
+                ComicHitPopup.SetDefaultSprite(comicBoomSprite);
 
             AutoFindHandTransforms();
             TryGetHandSubsystem();
@@ -162,7 +168,7 @@ namespace AlienDefenseMR
                     : (enemy.transform.position - worldPos).normalized * 2.5f + Vector3.up * 0.8f;
 
                 enemy.OnHandHit(hitVel, damage);
-                PlayHitFeedback(enemy.transform.position, isLeft);
+                PlayHitFeedback(enemy.transform.position, isLeft, !enemy.IsGroundEnemy);
             }
         }
 
@@ -179,17 +185,19 @@ namespace AlienDefenseMR
                 {
                     float dmg = enemy.Kind == EnemyKind.FlyingSaucer ? 100f : 45f;
                     enemy.OnHandHit(ray.direction * 3.5f + Vector3.up * 1.2f, dmg);
-                    PlayHitFeedback(hit.point, false);
+                    PlayHitFeedback(hit.point, false, !enemy.IsGroundEnemy);
                 }
             }
         }
 
-        void PlayHitFeedback(Vector3 pos, bool isLeft)
+        void PlayHitFeedback(Vector3 pos, bool isLeft, bool showComicBoom = false)
         {
             if (audioSource != null && punchClip != null)
                 audioSource.PlayOneShot(punchClip, 0.7f);
 
             SpawnHitFlash(pos);
+            if (showComicBoom)
+                ComicHitPopup.Spawn(pos, comicBoomSprite, 0.28f);
             TriggerHaptics(isLeft);
         }
 

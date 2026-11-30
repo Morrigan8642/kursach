@@ -9,8 +9,8 @@ namespace AlienDefenseMR
     {
         [Header("Cannon Stats")]
         [SerializeField] TurretProjectile projectilePrefab;
-        [SerializeField] float fireRate = 1.8f;
-        [SerializeField] float damage = 18f;
+        [SerializeField] float fireRate = 1.35f;
+        [SerializeField] float damage = 10f;
 
         float fireCooldown;
 

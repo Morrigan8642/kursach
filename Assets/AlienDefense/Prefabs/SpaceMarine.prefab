@@ -128,8 +128,8 @@ MonoBehaviour:
   turretHead: {fileID: 2626386803205885432}
   firePoint: {fileID: 4061705330573145827}
   boltPrefab: {fileID: 9179483029828118630, guid: 28673cf43a8b1a747b575ae89736a45a, type: 3}
-  fireRate: 2.6
-  damage: 11
+  fireRate: 2
+  damage: 6.5
 --- !u!1 &4040077236161098723
 GameObject:
   m_ObjectHideFlags: 0

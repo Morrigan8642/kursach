@@ -291,6 +291,7 @@ namespace AlienDefenseMR
             {
                 if (isThrown)
                 {
+                    ComicHitPopup.Spawn(transform.position, null, 0.32f);
                     // Thrown saucer deals splash explosion damage to nearby enemies!
                     var cols = Physics.OverlapSphere(transform.position, 0.24f);
                     for (int i = 0; i < cols.Length; i++)

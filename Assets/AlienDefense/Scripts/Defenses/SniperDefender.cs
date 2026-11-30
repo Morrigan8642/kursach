@@ -9,8 +9,8 @@ namespace AlienDefenseMR
     public class SniperDefender : TurretBase
     {
         [Header("Sniper Stats")]
-        [SerializeField] float fireRate = 0.65f;
-        [SerializeField] float damage = 48f;
+        [SerializeField] float fireRate = 0.5f;
+        [SerializeField] float damage = 28f;
         [SerializeField] LineRenderer tracerLine;
 
         float fireCooldown;

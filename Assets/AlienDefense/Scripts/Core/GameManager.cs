@@ -13,8 +13,8 @@ namespace AlienDefenseMR
         public static GameManager Instance { get; private set; }
 
         [Header("Economy & Rules")]
-        [SerializeField] int startingEnergy = 150;
-        [SerializeField] int waveClearBonus = 50;
+        [SerializeField] int startingEnergy = 90;
+        [SerializeField] int waveClearBonus = 25;
         [SerializeField] int totalWaves = 10;
         [SerializeField] bool autoStartWaveAfterTimer = false;
         [SerializeField] float buildPhaseDuration = 25f;

@@ -9,8 +9,8 @@ namespace AlienDefenseMR
     {
         [Header("Rocket Stats")]
         [SerializeField] RocketProjectile rocketPrefab;
-        [SerializeField] float fireRate = 0.55f;
-        [SerializeField] float splashDamage = 42f;
+        [SerializeField] float fireRate = 0.42f;
+        [SerializeField] float splashDamage = 24f;
 
         float fireCooldown;
 

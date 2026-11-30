@@ -128,12 +128,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AlienDefenseMR.FlyingSaucer
   enemyKind: 4
-  maxHealth: 40
+  maxHealth: 65
   moveSpeed: 0.16
   attackDamage: 10
   attackInterval: 1
   attackRange: 0.1
-  energyReward: 20
+  energyReward: 9
   scoreReward: 35
   bodyRenderer: {fileID: 7565970862522812084}
   healthBarFill: {fileID: 0}

@@ -90,12 +90,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AlienDefenseMR.GroundAlien
   enemyKind: 3
-  maxHealth: 340
+  maxHealth: 580
   moveSpeed: 0.08
   attackDamage: 24
   attackInterval: 1
   attackRange: 0.1
-  energyReward: 100
+  energyReward: 45
   scoreReward: 250
   bodyRenderer: {fileID: 4796698597759092065}
   healthBarFill: {fileID: 0}

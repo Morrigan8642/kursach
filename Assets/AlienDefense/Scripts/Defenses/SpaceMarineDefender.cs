@@ -10,8 +10,8 @@ namespace AlienDefenseMR
     {
         [Header("Marine Rifle Stats")]
         [SerializeField] TurretProjectile boltPrefab;
-        [SerializeField] float fireRate = 2.6f;
-        [SerializeField] float damage = 11f;
+        [SerializeField] float fireRate = 2.0f;
+        [SerializeField] float damage = 6.5f;
 
         float fireCooldown;
         AutoPlayGLBAnimation animPlayer;
