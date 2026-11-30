@@ -106,23 +106,10 @@ namespace AlienDefenseMR
                 transform.rotation = Quaternion.Slerp(transform.rotation, lookRot, 10f * Time.deltaTime);
             }
 
-            // 1. Check if in range of Core -> attack / shoot blaster!
-            if (dist <= attackRange)
-            {
-                if (animPlayer != null)
-                    animPlayer.PlayAttack(attackInterval + 0.15f);
-
-                if (attackCooldown <= 0f)
-                {
-                    AttackCoreTick();
-                    if (isRangedBlaster)
-                        FireBlasterVisual(targetCore.transform.position + Vector3.up * 0.055f);
-                }
-                return;
-            }
-
-            // 2. Check if a DefenseWall is blocking our path -> stop and attack/shoot it
-            float wallCheckDist = isRangedBlaster ? Mathf.Max(wallDetectDistance, 0.24f) : wallDetectDistance;
+            // 1. Check FIRST if a DefenseWall is blocking our line to the Core -> stop and attack/shoot it!
+            float wallCheckDist = isRangedBlaster
+                ? Mathf.Min(dist, Mathf.Max(attackRange, wallDetectDistance))
+                : Mathf.Min(dist, wallDetectDistance);
             if (blockingWall == null || blockingWall.IsDestroyed)
             {
                 blockingWall = FindBlockingWall(currentPos + Vector3.up * 0.03f, dir, wallCheckDist);
@@ -130,7 +117,8 @@ namespace AlienDefenseMR
 
             if (blockingWall != null && !blockingWall.IsDestroyed)
             {
-                if (Vector3.Distance(currentPos, blockingWall.transform.position) <= wallCheckDist + 0.06f)
+                float distToWall = Vector3.Distance(currentPos, blockingWall.transform.position);
+                if (distToWall <= wallCheckDist + 0.08f)
                 {
                     if (animPlayer != null)
                         animPlayer.PlayAttack(attackInterval + 0.15f);
@@ -148,6 +136,21 @@ namespace AlienDefenseMR
                 {
                     blockingWall = null;
                 }
+            }
+
+            // 2. Check if in range of Core -> attack / shoot blaster!
+            if (dist <= attackRange)
+            {
+                if (animPlayer != null)
+                    animPlayer.PlayAttack(attackInterval + 0.15f);
+
+                if (attackCooldown <= 0f)
+                {
+                    AttackCoreTick();
+                    if (isRangedBlaster)
+                        FireBlasterVisual(targetCore.transform.position + Vector3.up * 0.055f);
+                }
+                return;
             }
 
             // 3. Move toward Core

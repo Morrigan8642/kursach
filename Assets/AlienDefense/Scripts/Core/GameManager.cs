@@ -270,9 +270,11 @@ namespace AlienDefenseMR
             }
             else
             {
+                if (ActiveCore != null)
+                    ActiveCore.Heal(25f);
                 BuildTimerRemaining = buildPhaseDuration;
                 SetPhase(GamePhase.Preparation);
-                Notify($"Волна {clearedWave} отбита! +{waveClearBonus} ресурсов. 25 сек на укрепление базы.");
+                Notify($"Волна {clearedWave} отбита! +{waveClearBonus} ресурсов, Ядро +25 HP.");
             }
         }
 

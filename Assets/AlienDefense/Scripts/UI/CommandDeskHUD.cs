@@ -22,8 +22,25 @@ namespace AlienDefenseMR
         [SerializeField] Color healthyColor = new Color(0.15f, 0.9f, 0.4f);
         [SerializeField] Color criticalColor = new Color(0.95f, 0.15f, 0.15f);
 
+        Canvas hudCanvas;
+
+        void Awake()
+        {
+            hudCanvas = GetComponent<Canvas>();
+        }
+
         void Update()
         {
+            var gm = GameManager.Instance;
+            if (gm == null || gm.ActiveCore == null) return;
+
+            bool hideOnEnd = gm.CurrentPhase == GamePhase.GameOver ||
+                             gm.CurrentPhase == GamePhase.Victory ||
+                             gm.CurrentPhase == GamePhase.MainMenu;
+            if (hudCanvas != null && hudCanvas.enabled == hideOnEnd)
+                hudCanvas.enabled = !hideOnEnd;
+            if (hideOnEnd) return;
+
             // Gently face the player's camera
             var cam = Camera.main;
             if (cam != null)
@@ -33,9 +50,6 @@ namespace AlienDefenseMR
                 if (dir.sqrMagnitude > 0.001f)
                     transform.rotation = Quaternion.LookRotation(dir.normalized, Vector3.up);
             }
-
-            var gm = GameManager.Instance;
-            if (gm == null || gm.ActiveCore == null) return;
 
             float hpRatio = Mathf.Clamp01(gm.ActiveCore.CurrentHealth / Mathf.Max(1f, gm.ActiveCore.MaxHealth));
             if (hpBarFill != null)
@@ -71,8 +85,19 @@ namespace AlienDefenseMR
                     }
                     else
                     {
-                        phaseTimerOrEnemiesText.text = $"ВРАГОВ ОСТАЛОСЬ: {gm.RemainingEnemies}";
-                        phaseTimerOrEnemiesText.color = Color.white;
+                        bool hasLiveSaucer = FindAnyObjectByType<FlyingSaucer>() != null;
+                        if (hasLiveSaucer && gm.CurrentWave <= 2)
+                        {
+                            phaseTimerOrEnemiesText.text = $"НЛО! СБИВАЙ РУКАМИ / GRIP  ({gm.RemainingEnemies})";
+                            phaseTimerOrEnemiesText.color = Mathf.Sin(Time.time * 7f) > 0f
+                                ? new Color(1f, 0.85f, 0.2f)
+                                : new Color(0.35f, 0.95f, 1f);
+                        }
+                        else
+                        {
+                            phaseTimerOrEnemiesText.text = $"ВРАГОВ ОСТАЛОСЬ: {gm.RemainingEnemies}";
+                            phaseTimerOrEnemiesText.color = Color.white;
+                        }
                     }
                 }
                 else

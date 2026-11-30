@@ -1246,11 +1246,11 @@ namespace AlienDefenseMR.Editor
 
         static void BuildMainMenuCanvas()
         {
-            var canvasGo = CreateWorldCanvas("MainMenuCanvas", new Vector3(0, 1.38f, 0.85f), new Vector2(500f, 345f));
+            var canvasGo = CreateWorldCanvas("MainMenuCanvas", new Vector3(0, 1.38f, 0.85f), new Vector2(560f, 470f));
 
-            var mainPanel = CreatePanel(canvasGo.transform, "MainPanel", Color.white, 32, 16f);
-            CreateLabel(mainPanel.transform, "Title", "COMMAND DESK", 42, FontStyles.Bold, new Color(0.35f, 0.96f, 1f), 50f);
-            CreateLabel(mainPanel.transform, "Sub", "MIXED REALITY DEFENSE", 15, FontStyles.Bold, new Color(0.65f, 0.84f, 0.98f), 22f);
+            var mainPanel = CreatePanel(canvasGo.transform, "MainPanel", Color.white, 28, 14f);
+            CreateLabel(mainPanel.transform, "Title", "COMMAND DESK", 42, FontStyles.Bold, new Color(0.35f, 0.96f, 1f), 48f);
+            CreateLabel(mainPanel.transform, "Sub", "MIXED REALITY DEFENSE", 15, FontStyles.Bold, new Color(0.65f, 0.84f, 0.98f), 20f);
 
             // Sleek neon divider line
             var div = new GameObject("Divider");
@@ -1258,8 +1258,31 @@ namespace AlienDefenseMR.Editor
             div.AddComponent<RectTransform>().sizeDelta = new Vector2(0, 3f);
             div.AddComponent<Image>().color = new Color(0.25f, 0.88f, 1f, 0.55f);
 
-            Button btnPlay = CreateSizedButton(mainPanel.transform, "BtnPlay", "ИГРАТЬ", new Color(0.08f, 0.72f, 0.45f, 0.96f), 76f);
-            Button btnQuit = CreateSizedButton(mainPanel.transform, "BtnQuit", "ВЫХОД", new Color(0.18f, 0.22f, 0.32f, 0.92f), 58f);
+            Button btnPlay = CreateSizedButton(mainPanel.transform, "BtnPlay", "ИГРАТЬ", new Color(0.08f, 0.72f, 0.45f, 0.96f), 72f);
+            Button btnQuit = CreateSizedButton(mainPanel.transform, "BtnQuit", "ВЫХОД", new Color(0.18f, 0.22f, 0.32f, 0.92f), 54f);
+
+            // Compact How-To-Play glass card right on the Main Menu so every player knows all mechanics immediately!
+            var guideCard = new GameObject("HowToPlayCard");
+            guideCard.transform.SetParent(mainPanel.transform, false);
+            var gImg = guideCard.AddComponent<Image>();
+            gImg.color = Color.white;
+            if (s_HoloBadgeSprite != null) { gImg.sprite = s_HoloBadgeSprite; gImg.type = Image.Type.Sliced; }
+            guideCard.AddComponent<LayoutElement>().preferredHeight = 112f;
+            var gTxtGo = new GameObject("GuideText");
+            gTxtGo.transform.SetParent(guideCard.transform, false);
+            var gr = gTxtGo.AddComponent<RectTransform>();
+            gr.anchorMin = Vector2.zero; gr.anchorMax = Vector2.one;
+            gr.offsetMin = new Vector2(14f, 8f); gr.offsetMax = new Vector2(-14f, -8f);
+            var gTmp = gTxtGo.AddComponent<TextMeshProUGUI>();
+            if (s_RussianFont != null) gTmp.font = s_RussianFont;
+            gTmp.text =
+                "• <b>Турели и солдаты</b> бьют наземных врагов на столе\n" +
+                "• <b>Летающие тарелки (НЛО)</b> — <b>СБИВАЙ РУКАМИ</b> или хватай <b>Grip</b> и кидай!\n" +
+                "• <b>Grip</b> — переставить постройку  |  <b>X / Y / B</b> — меню построек";
+            gTmp.fontSize = 15;
+            gTmp.color = new Color(0.84f, 0.95f, 1f);
+            gTmp.alignment = TextAlignmentOptions.MidlineLeft;
+            gTmp.textWrappingMode = TextWrappingModes.Normal;
 
             var ui = canvasGo.AddComponent<MainMenuUI>();
             var so = new SerializedObject(ui);
@@ -1411,16 +1434,16 @@ namespace AlienDefenseMR.Editor
 
             var row1 = CreateHorizontalRow(panel.transform, "DefenseRow1", 148f);
             Button btnCore = CreateIconCardButton(row1.transform, "BtnCore", "Ядро", "БАЗА", "Icon_CoreFlag.png", new Color(0.25f, 0.92f, 1f));
-            Button btnWall = CreateIconCardButton(row1.transform, "BtnWall", "Стена", "25 рес.", "Icon_DefenseWall.png", new Color(0.35f, 0.78f, 1f));
-            Button btnMarine = CreateIconCardButton(row1.transform, "BtnMarine", "Солдат", "45 рес.", "Icon_SpaceMarine.png", new Color(0.38f, 0.72f, 1f));
-            Button btnCannon = CreateIconCardButton(row1.transform, "BtnCannon", "Пушка", "65 рес.", "Icon_CannonTurret.png", new Color(1f, 0.68f, 0.22f));
-            Button btnEngineer = CreateIconCardButton(row1.transform, "BtnEngineer", "Инженер", "85 рес.", "Icon_SpaceEngineer.png", new Color(0.25f, 0.95f, 0.55f));
+            Button btnWall = CreateIconCardButton(row1.transform, "BtnWall", "Стена", "25 • Щит", "Icon_DefenseWall.png", new Color(0.35f, 0.78f, 1f));
+            Button btnMarine = CreateIconCardButton(row1.transform, "BtnMarine", "Солдат", "45 • Земля", "Icon_SpaceMarine.png", new Color(0.38f, 0.72f, 1f));
+            Button btnCannon = CreateIconCardButton(row1.transform, "BtnCannon", "Пушка", "65 • Земля", "Icon_CannonTurret.png", new Color(1f, 0.68f, 0.22f));
+            Button btnEngineer = CreateIconCardButton(row1.transform, "BtnEngineer", "Инженер", "85 • Ремонт", "Icon_SpaceEngineer.png", new Color(0.25f, 0.95f, 0.55f));
 
             var row2 = CreateHorizontalRow(panel.transform, "DefenseRow2", 148f);
-            Button btnCryo = CreateIconCardButton(row2.transform, "BtnCryo", "Крио", "105 рес.", "Icon_CryoTower.png", new Color(0.35f, 0.9f, 1f));
-            Button btnSniper = CreateIconCardButton(row2.transform, "BtnSniper", "Снайпер", "145 рес.", "Icon_SniperTrooper.png", new Color(0.72f, 0.55f, 1f));
-            Button btnLaser = CreateIconCardButton(row2.transform, "BtnLaser", "Лазер", "165 рес.", "Icon_LaserTower.png", new Color(1f, 0.3f, 0.45f));
-            Button btnRocket = CreateIconCardButton(row2.transform, "BtnRocket", "Ракетница", "220 рес.", "Icon_RocketLauncher.png", new Color(1f, 0.5f, 0.2f));
+            Button btnCryo = CreateIconCardButton(row2.transform, "BtnCryo", "Крио", "105 • Замедл.", "Icon_CryoTower.png", new Color(0.35f, 0.9f, 1f));
+            Button btnSniper = CreateIconCardButton(row2.transform, "BtnSniper", "Снайпер", "145 • Дальн.", "Icon_SniperTrooper.png", new Color(0.72f, 0.55f, 1f));
+            Button btnLaser = CreateIconCardButton(row2.transform, "BtnLaser", "Лазер", "165 • Луч", "Icon_LaserTower.png", new Color(1f, 0.3f, 0.45f));
+            Button btnRocket = CreateIconCardButton(row2.transform, "BtnRocket", "Ракетница", "220 • Взрыв", "Icon_RocketLauncher.png", new Color(1f, 0.5f, 0.2f));
             Button btnCombat = CreateIconCardButton(row2.transform, "BtnCombat", "Отмена", "СБРОС ВЫБОРА", "Icon_Cancel.png", new Color(0.95f, 0.45f, 0.45f));
 
             var row3 = CreateHorizontalRow(panel.transform, "ActionRow", 62f);

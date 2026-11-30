@@ -46,6 +46,7 @@ namespace AlienDefenseMR
         Renderer[] ghostRenderers;
         LineRenderer aimLine;
         LineRenderer tableBorderLine;
+        LineRenderer rangePreviewRing;
         readonly List<ARRaycastHit> arHits = new();
         readonly Dictionary<GameObject, int> defenseCosts = new();
 
@@ -119,6 +120,7 @@ namespace AlienDefenseMR
             CreateGhost();
             CreateAimLine();
             CreateTableBorderLine();
+            CreateRangePreviewRing();
             TryGetHandSubsystem();
             AutoFindAimTransform();
         }
@@ -137,6 +139,7 @@ namespace AlienDefenseMR
             {
                 SetGhostVisible(false);
                 if (aimLine != null) aimLine.enabled = false;
+                if (rangePreviewRing != null) rangePreviewRing.enabled = false;
                 return;
             }
 
@@ -152,6 +155,7 @@ namespace AlienDefenseMR
             {
                 SetGhostVisible(false);
                 if (aimLine != null) aimLine.enabled = false;
+                if (rangePreviewRing != null) rangePreviewRing.enabled = false;
                 return;
             }
 
@@ -172,6 +176,7 @@ namespace AlienDefenseMR
             if (SelectedItem == PlacementItemType.DeleteMode)
             {
                 SetGhostVisible(false);
+                if (rangePreviewRing != null) rangePreviewRing.enabled = false;
                 HandleDeleteMode(aimRay);
                 return;
             }
@@ -185,6 +190,7 @@ namespace AlienDefenseMR
                 ghostInstance.transform.position = hitPos + Vector3.up * 0.008f;
                 ghostInstance.transform.rotation = GetPlacementRotation(SelectedItem, hitPos);
                 ApplyGhostMaterial(valid);
+                UpdateRangePreviewRing(hitPos, valid);
 
                 if (aimLine != null && XRSettings.isDeviceActive)
                 {
@@ -200,6 +206,7 @@ namespace AlienDefenseMR
             {
                 SetGhostVisible(false);
                 if (aimLine != null) aimLine.enabled = false;
+                if (rangePreviewRing != null) rangePreviewRing.enabled = false;
             }
 
             if (valid && WasPlaceInputPressedThisFrame())
@@ -779,6 +786,67 @@ namespace AlienDefenseMR
             Color c = new Color(0.15f * pulse, 0.95f * pulse, 1f * pulse, 0.9f);
             tableBorderLine.startColor = c;
             tableBorderLine.endColor = c;
+        }
+
+        void CreateRangePreviewRing()
+        {
+            var go = new GameObject("PlacementRangeRing");
+            go.transform.SetParent(transform, false);
+            rangePreviewRing = go.AddComponent<LineRenderer>();
+            rangePreviewRing.positionCount = 48;
+            rangePreviewRing.loop = true;
+            rangePreviewRing.startWidth = 0.005f;
+            rangePreviewRing.endWidth = 0.005f;
+            rangePreviewRing.useWorldSpace = true;
+            var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+            if (shader != null)
+            {
+                var mat = new Material(shader);
+                Color c = new Color(0.25f, 0.95f, 0.65f, 0.85f);
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", c);
+                else mat.color = c;
+                rangePreviewRing.material = mat;
+            }
+            rangePreviewRing.enabled = false;
+        }
+
+        float GetSelectedRangeMeters(PlacementItemType item)
+        {
+            return item switch
+            {
+                PlacementItemType.SpaceMarine => 0.48f,
+                PlacementItemType.SpaceEngineer => 0.45f,
+                PlacementItemType.CannonTurret => 0.55f,
+                PlacementItemType.CryoTower => 0.55f,
+                PlacementItemType.LaserTower => 0.55f,
+                PlacementItemType.RocketLauncher => 0.72f,
+                PlacementItemType.SniperTrooper => 0.95f,
+                _ => 0f
+            };
+        }
+
+        void UpdateRangePreviewRing(Vector3 center, bool valid)
+        {
+            if (rangePreviewRing == null) return;
+            float r = GetSelectedRangeMeters(SelectedItem);
+            if (r <= 0.01f)
+            {
+                rangePreviewRing.enabled = false;
+                return;
+            }
+
+            rangePreviewRing.enabled = true;
+            int count = rangePreviewRing.positionCount;
+            float y = center.y + 0.014f;
+            for (int i = 0; i < count; i++)
+            {
+                float a = (i / (float)count) * Mathf.PI * 2f;
+                rangePreviewRing.SetPosition(i, new Vector3(center.x + Mathf.Cos(a) * r, y, center.z + Mathf.Sin(a) * r));
+            }
+
+            Color col = valid ? new Color(0.2f, 0.95f, 0.65f, 0.85f) : new Color(1f, 0.3f, 0.25f, 0.8f);
+            rangePreviewRing.startColor = col;
+            rangePreviewRing.endColor = col;
         }
 
         void SetGhostVisible(bool visible)

@@ -59,12 +59,24 @@ namespace AlienDefenseMR
             if (isPlayingAttack && attackHoldTimer > 0f)
             {
                 attackHoldTimer -= Time.deltaTime;
-                if (attackHoldTimer <= 0f && !defaultToAttackClip)
+                if (attackHoldTimer <= 0f)
                 {
                     isPlayingAttack = false;
-                    AnimationClip fallback = moveClip != null ? moveClip : (idleClip != null ? idleClip : clips[0]);
-                    SwitchToClip(fallback, restartIfSame: false);
+                    if (!defaultToAttackClip)
+                    {
+                        AnimationClip fallback = moveClip != null ? moveClip : (idleClip != null ? idleClip : clips[0]);
+                        SwitchToClip(fallback, restartIfSame: false);
+                    }
                 }
+            }
+
+            // Defenders with defaultToAttackClip stay in calm ready stance (frame 0) when no enemy is targeted!
+            if (defaultToAttackClip && !isPlayingAttack)
+            {
+                clipTime = 0.0;
+                activePlayable.SetTime(0.0);
+                graph.Evaluate(0f);
+                return;
             }
 
             float len = Mathf.Max(0.05f, activeClip.length);
