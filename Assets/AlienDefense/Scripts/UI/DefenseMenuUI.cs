@@ -122,7 +122,7 @@ namespace AlienDefenseMR
             if (GameManager.Instance != null)
             {
                 var p = GameManager.Instance.CurrentPhase;
-                if (p == GamePhase.MainMenu || p == GamePhase.Victory || p == GamePhase.GameOver)
+                if (p == GamePhase.MainMenu || p == GamePhase.PlaceCore || p == GamePhase.Victory || p == GamePhase.GameOver)
                     return;
             }
 
@@ -154,6 +154,7 @@ namespace AlienDefenseMR
             isOpen = open;
             bool inGameplay = GameManager.Instance != null &&
                               GameManager.Instance.CurrentPhase != GamePhase.MainMenu &&
+                              GameManager.Instance.CurrentPhase != GamePhase.PlaceCore &&
                               GameManager.Instance.CurrentPhase != GamePhase.Victory &&
                               GameManager.Instance.CurrentPhase != GamePhase.GameOver;
 

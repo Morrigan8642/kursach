@@ -226,6 +226,15 @@ namespace AlienDefenseMR
             ignorePlaceUntilTime = Time.time + 0.35f;
         }
 
+        public void PlaceCoreAtScannedSurface(TableZone zone, Bounds bounds)
+        {
+            if (GameManager.Instance == null || coreFlagPrefab == null) return;
+            var core = Instantiate(coreFlagPrefab, zone.center, Quaternion.identity);
+            GameManager.Instance.RegisterCore(core, bounds, zone);
+            SfxManager.PlayBuildPlace(zone.center);
+            ignorePlaceUntilTime = Time.time + 0.4f;
+        }
+
         public DefenseConfig GetDefenseConfig(PlacementItemType type)
         {
             foreach (var cfg in defenseConfigs)

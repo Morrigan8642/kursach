@@ -1053,6 +1053,7 @@ namespace AlienDefenseMR.Editor
             soGm.ApplyModifiedPropertiesWithoutUndo();
 
             BuildMainMenuCanvas();
+            BuildTableSetupCanvas(placement);
             BuildDefenseMenuCanvas(placement);
             BuildEndGameCanvas();
 
@@ -1242,6 +1243,41 @@ namespace AlienDefenseMR.Editor
             cb.selectedColor = new Color(1.15f, 1.15f, 1.15f, 1f);
             cb.disabledColor = new Color(0.55f, 0.55f, 0.55f, 0.65f);
             btn.colors = cb;
+        }
+
+        static void BuildTableSetupCanvas(SurfacePlacementController placement)
+        {
+            var canvasGo = CreateWorldCanvas("TableSetupCanvas", new Vector3(0, 1.38f, 0.88f), new Vector2(580f, 430f));
+            var panel = CreatePanel(canvasGo.transform, "TableSetupPanel", Color.white, 26, 12f);
+
+            CreateLabel(panel.transform, "Title", "ВЫБОР ИГРОВОГО СТОЛА", 30, FontStyles.Bold, new Color(0.35f, 0.96f, 1f), 40f);
+
+            var div = new GameObject("Divider");
+            div.transform.SetParent(panel.transform, false);
+            div.AddComponent<RectTransform>().sizeDelta = new Vector2(0, 3f);
+            div.AddComponent<Image>().color = new Color(0.25f, 0.88f, 1f, 0.55f);
+
+            TMP_Text status = CreateLabel(panel.transform, "ScanStatus", "Сканирование поверхностей комнаты...", 17, FontStyles.Normal, new Color(0.85f, 0.95f, 1f), 74f);
+            status.textWrappingMode = TextWrappingModes.Normal;
+
+            Button btnConfirm = CreateSizedButton(panel.transform, "BtnConfirmSurface", "ВЫБРАТЬ ЭТОТ СТОЛ", new Color(0.08f, 0.74f, 0.42f, 0.96f), 64f);
+            Button btnNext = CreateSizedButton(panel.transform, "BtnNextSurface", "ДРУГАЯ ПОВЕРХНОСТЬ", new Color(0.10f, 0.48f, 0.78f, 0.94f), 54f);
+            Button btnManual = CreateSizedButton(panel.transform, "BtnManualPlace", "РАЗМЕСТИТЬ ВРУЧНУЮ", new Color(0.76f, 0.42f, 0.14f, 0.94f), 54f);
+            Button btnBack = CreateSizedButton(panel.transform, "BtnBackToScan", "← К НАЙДЕННЫМ СТОЛАМ", new Color(0.16f, 0.45f, 0.72f, 0.94f), 54f);
+
+            btnBack.gameObject.SetActive(false);
+            panel.SetActive(false);
+
+            var scanner = canvasGo.AddComponent<SurfaceScannerController>();
+            var so = new SerializedObject(scanner);
+            so.FindProperty("setupPanelRoot").objectReferenceValue = panel;
+            so.FindProperty("scanStatusText").objectReferenceValue = status;
+            so.FindProperty("confirmSurfaceButton").objectReferenceValue = btnConfirm;
+            so.FindProperty("nextSurfaceButton").objectReferenceValue = btnNext;
+            so.FindProperty("manualModeButton").objectReferenceValue = btnManual;
+            so.FindProperty("backToScanButton").objectReferenceValue = btnBack;
+            so.FindProperty("placementController").objectReferenceValue = placement;
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         static void BuildMainMenuCanvas()
