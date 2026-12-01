@@ -20,8 +20,8 @@ namespace AlienDefenseMR
         [SerializeField] ARPlaneManager arPlaneManager;
 
         [Header("Placement Settings")]
-        [SerializeField] float minSurfacePortalDistance = 0.34f;
-        [SerializeField] float maxSurfacePortalDistance = 0.65f;
+        [SerializeField] float minSurfacePortalDistance = 0.52f;
+        [SerializeField] float maxSurfacePortalDistance = 0.90f;
         [SerializeField] float minWallPortalDistance = 0.85f;
         [SerializeField] float maxWallPortalDistance = 5.5f;
         [SerializeField] float fallbackAirPortalDistance = 1.65f;
@@ -81,10 +81,45 @@ namespace AlienDefenseMR
             if (zone.HasValue)
             {
                 TableZone tz = zone.Value;
-                float maxR = Mathf.Min(maxSurfacePortalDistance, Mathf.Max(tz.size.x, tz.size.y) * 0.45f);
-                Vector3 candidate = tz.ClampPoint(corePos + dir * Mathf.Max(minSurfacePortalDistance, maxR), 0.08f);
-                candidate.y = corePos.y + 0.01f;
-                spawnPos = candidate;
+                // Sample 16 directions around the Core and pick the farthest spot on the table edge (and away from other portals!)
+                Vector3 bestCandidate = corePos + dir * minSurfacePortalDistance;
+                float bestScore = -999f;
+                float searchRadius = Mathf.Max(maxSurfacePortalDistance, tz.size.magnitude);
+
+                for (int s = 0; s < 16; s++)
+                {
+                    float a = (s * 22.5f + Random.Range(-8f, 8f)) * Mathf.Deg2Rad;
+                    Vector3 sampleDir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                    Vector3 clamped = tz.ClampPoint(corePos + sampleDir * searchRadius, 0.07f);
+                    clamped.y = corePos.y + 0.01f;
+
+                    float distToCore = Vector3.Distance(clamped, corePos);
+                    float minDistToOthers = 10f;
+                    foreach (var existing in surfacePortals)
+                    {
+                        if (existing != null)
+                            minDistToOthers = Mathf.Min(minDistToOthers, Vector3.Distance(clamped, existing.transform.position));
+                    }
+
+                    // Prefer spots farthest from Core and at least 0.32m away from existing portals
+                    float score = distToCore + Mathf.Min(minDistToOthers, 0.45f) * 0.8f;
+                    if (score > bestScore)
+                    {
+                        bestScore = score;
+                        bestCandidate = clamped;
+                    }
+                }
+
+                // If the table is very tiny and even the farthest point is < 0.45m, push it slightly past the edge so it's never on top of Core
+                Vector3 fromCore = bestCandidate - corePos;
+                fromCore.y = 0f;
+                if (fromCore.magnitude < 0.45f && fromCore.sqrMagnitude > 0.001f)
+                {
+                    bestCandidate = corePos + fromCore.normalized * 0.48f;
+                    bestCandidate.y = corePos.y + 0.01f;
+                }
+
+                spawnPos = bestCandidate;
             }
             else if (tableBounds.HasValue)
             {

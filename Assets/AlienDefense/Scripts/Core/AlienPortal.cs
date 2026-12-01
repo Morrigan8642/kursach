@@ -224,7 +224,7 @@ namespace AlienDefenseMR
 
             var shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Circle;
-            shape.radius = portalKind == PortalKind.Surface ? 0.085f : 0.16f;
+            shape.radius = portalKind == PortalKind.Surface ? 0.055f : 0.16f;
             shape.radiusThickness = 0.35f; // Emit along glowing outer rim!
             if (portalKind == PortalKind.Surface)
                 shape.rotation = new Vector3(-90f, 0f, 0f);

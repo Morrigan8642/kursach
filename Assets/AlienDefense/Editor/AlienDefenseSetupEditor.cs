@@ -873,7 +873,7 @@ namespace AlienDefenseMR.Editor
 
             if (kind == PortalKind.Surface)
             {
-                GameObject model = TryAttachNormalizedModel(ring.transform, modelFileName, 0.06f, ref attached);
+                GameObject model = TryAttachNormalizedModel(ring.transform, modelFileName, 0.036f, ref attached);
                 if (model != null)
                 {
                     AttachGLBAnimations(root, model, modelFileName, defaultToAttack: false);
@@ -881,9 +881,9 @@ namespace AlienDefenseMR.Editor
                 else
                 {
                     CreatePrimitiveChild(ring.transform, "Rim", PrimitiveType.Cylinder,
-                        Vector3.zero, new Vector3(0.18f, 0.008f, 0.18f), matRim, false);
+                        Vector3.zero, new Vector3(0.12f, 0.006f, 0.12f), matRim, false);
                     var vortex = CreatePrimitiveChild(ring.transform, "VortexCore", PrimitiveType.Cylinder,
-                        new Vector3(0, 0.016f, 0), new Vector3(0.12f, 0.004f, 0.12f), matGlow, false);
+                        new Vector3(0, 0.012f, 0), new Vector3(0.08f, 0.004f, 0.08f), matGlow, false);
                     vortexTransform = vortex.transform;
                 }
             }
