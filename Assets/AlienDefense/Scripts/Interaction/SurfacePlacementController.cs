@@ -688,7 +688,7 @@ namespace AlienDefenseMR
                 var index = handSubsystem.rightHand.GetJoint(XRHandJointID.IndexTip);
                 if (thumb.TryGetPose(out Pose tPose) && index.TryGetPose(out Pose iPose))
                 {
-                    bool pinching = Vector3.Distance(tPose.position, iPose.position) < 0.032f;
+                    bool pinching = Vector3.Distance(tPose.position, iPose.position) < 0.042f;
                     bool justPinched = pinching && !prevPinchPressed;
                     prevPinchPressed = pinching;
                     if (justPinched) return true;
@@ -815,7 +815,7 @@ namespace AlienDefenseMR
             return item switch
             {
                 PlacementItemType.SpaceMarine => 0.48f,
-                PlacementItemType.SpaceEngineer => 0.45f,
+                PlacementItemType.SpaceEngineer => 0.65f,
                 PlacementItemType.CannonTurret => 0.55f,
                 PlacementItemType.CryoTower => 0.55f,
                 PlacementItemType.LaserTower => 0.55f,

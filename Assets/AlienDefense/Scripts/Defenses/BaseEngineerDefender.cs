@@ -10,7 +10,7 @@ namespace AlienDefenseMR
     {
         [Header("Repair Stats")]
         [SerializeField] float repairRange = 0.65f;
-        [SerializeField] float healPerSecond = 6f;
+        [SerializeField] float healPerSecond = 2.8f;
         [SerializeField] Transform visualsRoot;
         [SerializeField] Transform emitterPoint;
         [SerializeField] LineRenderer repairBeam;

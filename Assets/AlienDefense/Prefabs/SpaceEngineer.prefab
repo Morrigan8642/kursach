@@ -208,7 +208,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AlienDefenseMR.BaseEngineerDefender
   repairRange: 0.65
-  healPerSecond: 6
+  healPerSecond: 2.8
   visualsRoot: {fileID: 4827021669092315693}
   emitterPoint: {fileID: 1480532160727803321}
   repairBeam: {fileID: 1879084382662134623}

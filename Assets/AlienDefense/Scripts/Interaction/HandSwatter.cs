@@ -156,12 +156,20 @@ namespace AlienDefenseMR
                 if (enemyHitCooldowns.TryGetValue(id, out float nextAllowedTime) && now < nextAllowedTime)
                     continue;
 
-                enemyHitCooldowns[id] = now + sameEnemyHitCooldown;
+                enemyHitCooldowns[id] = now + (enemy.IsGroundEnemy ? 0.55f : sameEnemyHitCooldown);
 
-                float damage = Mathf.Clamp(baseHitDamage + speed * speedDamageMultiplier, baseHitDamage, maxHitDamage);
-                // Flying saucers take extra swat damage so a clean slap knocks them out immediately!
+                float damage;
                 if (!enemy.IsGroundEnemy)
+                {
+                    // Flying saucers take high swat damage so a clean slap knocks them out immediately!
+                    damage = Mathf.Clamp(baseHitDamage + speed * speedDamageMultiplier, baseHitDamage, maxHitDamage);
                     damage = Mathf.Max(damage, 120f);
+                }
+                else
+                {
+                    // Ground aliens take light emergency push-back damage so turrets & soldiers remain essential!
+                    damage = Mathf.Clamp(12f + speed * 4f, 12f, 22f);
+                }
 
                 Vector3 hitVel = speed > 0.15f
                     ? velocity
