@@ -47,6 +47,9 @@ namespace AlienDefenseMR
         LineRenderer aimLine;
         LineRenderer tableBorderLine;
         LineRenderer rangePreviewRing;
+        TableZone? livePreviewTableZone;
+        Vector2 manualTableSize = new Vector2(0.95f, 0.60f);
+        float manualTableYawOffset;
         readonly List<ARRaycastHit> arHits = new();
         readonly Dictionary<GameObject, int> defenseCosts = new();
 
@@ -54,6 +57,7 @@ namespace AlienDefenseMR
         InputAction placeTriggerAction;
         InputAction placeButtonAction;
         InputAction cancelPlaceAction;
+        InputAction snapHeightAction;
         InputAction rightStickAction;
         InputAction leftStickAction;
         XRBaseInteractor rightInteractor;
@@ -84,6 +88,11 @@ namespace AlienDefenseMR
             cancelPlaceAction.AddBinding("<OculusTouchController>{RightHand}/gripPressed");
             cancelPlaceAction.Enable();
 
+            snapHeightAction = new InputAction("XRSnapTableHeight", InputActionType.Button);
+            snapHeightAction.AddBinding("<XRController>{LeftHand}/{TriggerButton}");
+            snapHeightAction.AddBinding("<OculusTouchController>{LeftHand}/triggerPressed");
+            snapHeightAction.Enable();
+
             rightStickAction = new InputAction("XRRightStick", InputActionType.Value);
             rightStickAction.AddBinding("<XRController>{RightHand}/{Primary2DAxis}");
             rightStickAction.AddBinding("<XRController>{RightHand}/thumbstick");
@@ -103,6 +112,8 @@ namespace AlienDefenseMR
             placeButtonAction?.Dispose();
             cancelPlaceAction?.Disable();
             cancelPlaceAction?.Dispose();
+            snapHeightAction?.Disable();
+            snapHeightAction?.Dispose();
             rightStickAction?.Disable();
             rightStickAction?.Dispose();
             leftStickAction?.Disable();
@@ -135,7 +146,7 @@ namespace AlienDefenseMR
             UpdateTableZoneLiveAdjust();
             UpdateTableBorderVisual();
 
-            if (SelectedItem == PlacementItemType.None || DefenseMenuUI.IsAnyMenuOpen)
+            if (SelectedItem == PlacementItemType.None || DefenseMenuUI.IsAnyMenuOpen || PauseManager.IsPaused)
             {
                 SetGhostVisible(false);
                 if (aimLine != null) aimLine.enabled = false;
@@ -191,6 +202,7 @@ namespace AlienDefenseMR
                 ghostInstance.transform.rotation = GetPlacementRotation(SelectedItem, hitPos);
                 ApplyGhostMaterial(valid);
                 UpdateRangePreviewRing(hitPos, valid);
+                livePreviewTableZone = (SelectedItem == PlacementItemType.CoreFlag) ? tableZone : null;
 
                 if (aimLine != null && XRSettings.isDeviceActive)
                 {
@@ -205,6 +217,7 @@ namespace AlienDefenseMR
             else
             {
                 SetGhostVisible(false);
+                livePreviewTableZone = null;
                 if (aimLine != null) aimLine.enabled = false;
                 if (rangePreviewRing != null) rangePreviewRing.enabled = false;
             }
@@ -275,14 +288,42 @@ namespace AlienDefenseMR
 
             if (changed)
                 GameManager.Instance.UpdateActiveTableZone(tz);
+
+            // Right Stick Y nudges the entire table + Core + defenses UP/DOWN smoothly during Preparation!
+            if (Mathf.Abs(rStick.y) > 0.25f)
+            {
+                GameManager.Instance.ShiftTableHeight(rStick.y * 0.35f * Time.deltaTime);
+            }
         }
 
         void UpdateManualHeightAdjust()
         {
-            Vector2 stick = rightStickAction != null ? rightStickAction.ReadValue<Vector2>() : Vector2.zero;
-            if (Mathf.Abs(stick.y) > 0.25f)
+            Vector2 rStick = rightStickAction != null ? rightStickAction.ReadValue<Vector2>() : Vector2.zero;
+            if (Mathf.Abs(rStick.y) > 0.25f)
             {
-                manualTableHeightOffset = Mathf.Clamp(manualTableHeightOffset + stick.y * 0.35f * Time.deltaTime, -0.55f, 0.55f);
+                manualTableHeightOffset = Mathf.Clamp(manualTableHeightOffset + rStick.y * 0.45f * Time.deltaTime, -0.80f, 0.80f);
+            }
+
+            if (SelectedItem == PlacementItemType.CoreFlag)
+            {
+                // Left Trigger snaps table height directly to where your right controller is touching the real desk!
+                if (snapHeightAction != null && snapHeightAction.WasPressedThisFrame() && rightAimTransform != null)
+                {
+                    float camY = Camera.main != null ? Camera.main.transform.position.y : 1.20f;
+                    float defaultOffset = camY > 1.35f ? 0.85f : 0.48f;
+                    float baseY = camY - defaultOffset;
+                    manualTableHeightOffset = Mathf.Clamp(rightAimTransform.position.y - baseY, -0.80f, 0.80f);
+                    SfxManager.PlayUiClick();
+                }
+
+                // Left Stick resizes the manual table preview live before placing!
+                Vector2 lStick = leftStickAction != null ? leftStickAction.ReadValue<Vector2>() : Vector2.zero;
+                if (Mathf.Abs(lStick.x) > 0.25f)
+                    manualTableSize.x = Mathf.Clamp(manualTableSize.x + lStick.x * 0.55f * Time.deltaTime, 0.50f, 2.20f);
+                if (Mathf.Abs(lStick.y) > 0.25f)
+                    manualTableSize.y = Mathf.Clamp(manualTableSize.y + lStick.y * 0.55f * Time.deltaTime, 0.40f, 1.60f);
+                if (Mathf.Abs(rStick.x) > 0.25f)
+                    manualTableYawOffset += rStick.x * 55f * Time.deltaTime;
             }
         }
 
@@ -465,9 +506,13 @@ namespace AlienDefenseMR
                 {
                     var plane = hit.trackable as ARPlane;
                     if (plane == null || plane.alignment != PlaneAlignment.HorizontalUp) continue;
+                    // Never place on ceiling or surfaces above the player's eyes!
+                    if (Camera.main != null && hit.pose.position.y > Camera.main.transform.position.y - 0.10f)
+                        continue;
 
+                    float camY = Camera.main != null ? Camera.main.transform.position.y : 1.2f;
                     bool isElevatedOrTable = plane.classifications.HasFlag(PlaneClassifications.Table) ||
-                                             hit.pose.position.y > 0.30f;
+                                             (hit.pose.position.y > camY - 0.95f && hit.pose.position.y < camY - 0.15f);
 
                     if (isElevatedOrTable)
                     {
@@ -524,11 +569,11 @@ namespace AlienDefenseMR
                 Vector3 pt = aimRay.GetPoint(enter);
                 hitPos = pt;
                 hitNormal = Vector3.up;
-                surfaceBounds = new Bounds(pt, new Vector3(0.95f, 0.05f, 0.60f));
+                surfaceBounds = new Bounds(pt, new Vector3(manualTableSize.x, 0.05f, manualTableSize.y));
                 Quaternion yaw = Camera.main != null
-                    ? Quaternion.Euler(0f, Camera.main.transform.eulerAngles.y, 0f)
-                    : Quaternion.identity;
-                tableZone = new TableZone(pt, yaw, new Vector2(0.95f, 0.60f));
+                    ? Quaternion.Euler(0f, Camera.main.transform.eulerAngles.y + manualTableYawOffset, 0f)
+                    : Quaternion.Euler(0f, manualTableYawOffset, 0f);
+                tableZone = new TableZone(pt, yaw, manualTableSize);
                 return true;
             }
 
@@ -589,8 +634,11 @@ namespace AlienDefenseMR
             if (GameManager.Instance != null && GameManager.Instance.ActiveCore != null)
                 return GameManager.Instance.ActiveCore.transform.position.y;
 
-            // Standard desk height above real Quest 3 floor (0.76m) — never floats at chest height when standing!
-            return Mathf.Clamp(0.76f + manualTableHeightOffset, 0.35f, 1.25f);
+            // Smart standing vs seated desk height relative to eyes!
+            float camY = Camera.main != null ? Camera.main.transform.position.y : 1.20f;
+            float offsetBelowEyes = camY > 1.35f ? 0.78f : 0.45f;
+            float baseTableY = camY - offsetBelowEyes;
+            return Mathf.Clamp(baseTableY + manualTableHeightOffset, camY - 1.30f, camY - 0.15f);
         }
 
         bool IsRightRayHoveringUI()
@@ -778,16 +826,25 @@ namespace AlienDefenseMR
         {
             if (tableBorderLine == null) return;
 
-            bool hasZone = GameManager.Instance != null && GameManager.Instance.ActiveTableZone.HasValue;
-            bool show = hasZone && (
-                SelectedItem != PlacementItemType.None ||
-                GameManager.Instance.CurrentPhase == GamePhase.Preparation ||
-                HandGrabController.IsRelocatingBuilding);
+            TableZone? zoneToDraw = null;
+            if (SelectedItem == PlacementItemType.CoreFlag && livePreviewTableZone.HasValue)
+            {
+                zoneToDraw = livePreviewTableZone;
+            }
+            else if (GameManager.Instance != null && GameManager.Instance.ActiveTableZone.HasValue)
+            {
+                bool showActive =
+                    SelectedItem != PlacementItemType.None ||
+                    GameManager.Instance.CurrentPhase == GamePhase.Preparation ||
+                    HandGrabController.IsRelocatingBuilding;
+                if (showActive)
+                    zoneToDraw = GameManager.Instance.ActiveTableZone;
+            }
 
-            tableBorderLine.enabled = show;
-            if (!show) return;
+            tableBorderLine.enabled = zoneToDraw.HasValue;
+            if (!zoneToDraw.HasValue) return;
 
-            Vector3[] corners = GameManager.Instance.ActiveTableZone.Value.GetCorners(0.006f);
+            Vector3[] corners = zoneToDraw.Value.GetCorners(0.006f);
             for (int i = 0; i < 4; i++)
                 tableBorderLine.SetPosition(i, corners[i]);
 

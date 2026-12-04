@@ -186,6 +186,44 @@ namespace AlienDefenseMR
             TableSurfaceY = updatedZone.center.y;
         }
 
+        public void ShiftTableHeight(float deltaY)
+        {
+            if (Mathf.Abs(deltaY) < 0.0001f) return;
+
+            if (ActiveTableZone.HasValue)
+            {
+                var tz = ActiveTableZone.Value;
+                tz.center.y += deltaY;
+                ActiveTableZone = tz;
+                TableSurfaceY = tz.center.y;
+            }
+            else
+            {
+                TableSurfaceY += deltaY;
+            }
+
+            if (ActiveCore != null)
+            {
+                var anchor = ActiveCore.GetComponent<ARAnchor>();
+                if (anchor != null) Destroy(anchor);
+                var p = ActiveCore.transform.position;
+                p.y = TableSurfaceY;
+                ActiveCore.transform.position = p;
+                ActiveCore.gameObject.AddComponent<ARAnchor>();
+            }
+
+            foreach (var def in spawnedDefenses)
+            {
+                if (def == null) continue;
+                var anchor = def.GetComponent<ARAnchor>();
+                if (anchor != null) Destroy(anchor);
+                var p = def.transform.position;
+                p.y = TableSurfaceY;
+                def.transform.position = p;
+                def.AddComponent<ARAnchor>();
+            }
+        }
+
         public bool CanAfford(int cost) => Energy >= cost;
 
         public bool SpendEnergy(int cost)

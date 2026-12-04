@@ -234,13 +234,14 @@ namespace AlienDefenseMR
                     if (box.size.x < 0.30f || box.size.z < 0.25f) continue;
 
                     Vector3 topCenter = box.transform.TransformPoint(new Vector3(0f, box.size.y * 0.5f, 0f));
-                    if (Camera.main != null && topCenter.y > Camera.main.transform.position.y - 0.05f)
+                    float camY = Camera.main != null ? Camera.main.transform.position.y : 1.20f;
+                    if (topCenter.y > camY - 0.10f)
                         continue;
 
                     float dist = Vector3.Distance(playerPos, topCenter);
                     if (dist > 4.5f) continue;
 
-                    bool isDeskHeight = topCenter.y >= 0.40f && topCenter.y <= 1.20f;
+                    bool isDeskHeight = topCenter.y >= camY - 0.95f && topCenter.y <= camY - 0.15f;
                     int prio = isDeskHeight ? 100 : 60;
 
                     // Bonus if directly in front of player
@@ -268,9 +269,14 @@ namespace AlienDefenseMR
                 {
                     if (plane == null || !plane.gameObject.activeInHierarchy) continue;
                     if (plane.alignment != PlaneAlignment.HorizontalUp) continue;
+                    if (plane.classifications.HasFlag(PlaneClassifications.Floor)) continue;
                     if (plane.size.x < 0.30f || plane.size.y < 0.25f) continue;
 
                     Vector3 center = plane.center;
+                    float camY = Camera.main != null ? Camera.main.transform.position.y : 1.20f;
+                    // Reject ceilings (above eyes) AND floor-level planes (below camY - 1.15m)!
+                    if (center.y > camY - 0.12f || center.y < camY - 1.15f) continue;
+
                     float dist = Vector3.Distance(playerPos, center);
                     if (dist > 4.5f) continue;
 
@@ -287,7 +293,7 @@ namespace AlienDefenseMR
                     if (duplicate) continue;
 
                     bool isTableClass = plane.classifications.HasFlag(PlaneClassifications.Table);
-                    bool isElevated = center.y >= 0.35f && center.y <= 1.25f;
+                    bool isElevated = center.y >= camY - 0.95f && center.y <= camY - 0.15f;
                     int prio = isTableClass ? 95 : (isElevated ? 75 : 25);
 
                     Vector3 toSurf = center - playerPos;
@@ -296,13 +302,14 @@ namespace AlienDefenseMR
                         prio += 15;
 
                     string lbl = isTableClass ? "Стол (ARPlane)" : (isElevated ? "Возвышенная поверхность" : "Горизонтальная плоскость");
+                    Vector2 clampedSize = new Vector2(Mathf.Min(plane.size.x, 1.8f), Mathf.Min(plane.size.y, 1.2f));
 
                     candidates.Add(new ScannedSurfaceCandidate
                     {
                         id = "plane_" + plane.trackableId,
                         label = lbl,
-                        zone = new TableZone(center, plane.transform.rotation, plane.size),
-                        bounds = new Bounds(center, new Vector3(plane.size.x, 0.08f, plane.size.y)),
+                        zone = new TableZone(center, plane.transform.rotation, clampedSize),
+                        bounds = new Bounds(center, new Vector3(clampedSize.x, 0.08f, clampedSize.y)),
                         priority = prio,
                         distanceToPlayer = dist
                     });
@@ -459,8 +466,8 @@ namespace AlienDefenseMR
                 {
                     scanStatusText.text =
                         "РУЧНОЕ РАЗМЕЩЕНИЕ СТОЛА\n" +
-                        "Наведите луч на нужное место и нажмите Триггер (или A).\n" +
-                        "Правый стик вверх/вниз — подстроить высоту.";
+                        "Коснись стола правым контроллером + Левый Триггер (высота)\n" +
+                        "Стики — высота/размер | Правый Триггер — поставить!";
                 }
                 else if (hasCandidates)
                 {

@@ -1055,6 +1055,7 @@ namespace AlienDefenseMR.Editor
             BuildMainMenuCanvas();
             BuildTableSetupCanvas(placement);
             BuildDefenseMenuCanvas(placement);
+            BuildPauseCanvas();
             BuildEndGameCanvas();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -1487,7 +1488,7 @@ namespace AlienDefenseMR.Editor
             Button btnSell = CreateButton(row3.transform, "BtnSell", "Удалить (+возврат)", new Color(0.78f, 0.34f, 0.14f, 0.94f));
             Button btnRestart = CreateButton(row3.transform, "BtnRestart", "Сбросить всё", new Color(0.22f, 0.25f, 0.35f, 0.92f));
 
-            CreateLabel(panel.transform, "ControlsHint", "Триггер — поставить / удалить  |  Grip — схватить тарелку или переставить постройку  |  X / Y / B — меню", 14, FontStyles.Normal, new Color(0.68f, 0.85f, 0.96f), 22f);
+            CreateLabel(panel.transform, "ControlsHint", "Триггер — поставить / удалить  |  Grip — тарелка / перестановка  |  X/Y/B — меню  |  ≡ (Menu) — пауза", 14, FontStyles.Normal, new Color(0.68f, 0.85f, 0.96f), 22f);
 
             // Larger glowing wrist toggle button hovering over left hand whenever hologram is closed
             var wristRoot = new GameObject("WristTogglePill");
@@ -1525,6 +1526,33 @@ namespace AlienDefenseMR.Editor
             soMenu.FindProperty("restartButton").objectReferenceValue = btnRestart;
             soMenu.FindProperty("placementController").objectReferenceValue = placement;
             soMenu.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static void BuildPauseCanvas()
+        {
+            var canvasGo = CreateWorldCanvas("PauseCanvas", new Vector3(0, 1.38f, 0.85f), new Vector2(460f, 360f));
+            var panel = CreatePanel(canvasGo.transform, "PausePanel", Color.white, 28, 14f);
+
+            CreateLabel(panel.transform, "PauseTitle", "ПАУЗА", 40, FontStyles.Bold, new Color(0.35f, 0.96f, 1f), 48f);
+
+            var div = new GameObject("Divider");
+            div.transform.SetParent(panel.transform, false);
+            div.AddComponent<RectTransform>().sizeDelta = new Vector2(0, 3f);
+            div.AddComponent<Image>().color = new Color(0.25f, 0.88f, 1f, 0.55f);
+
+            Button btnResume = CreateSizedButton(panel.transform, "BtnResume", "ПРОДОЛЖИТЬ", new Color(0.08f, 0.74f, 0.42f, 0.96f), 64f);
+            Button btnRestart = CreateSizedButton(panel.transform, "BtnPauseRestart", "ЗАНОВО", new Color(0.14f, 0.48f, 0.78f, 0.94f), 54f);
+            Button btnMenu = CreateSizedButton(panel.transform, "BtnPauseMenu", "В МЕНЮ", new Color(0.20f, 0.24f, 0.34f, 0.92f), 54f);
+
+            panel.SetActive(false);
+
+            var pm = canvasGo.AddComponent<PauseManager>();
+            var so = new SerializedObject(pm);
+            so.FindProperty("pausePanelRoot").objectReferenceValue = panel;
+            so.FindProperty("resumeButton").objectReferenceValue = btnResume;
+            so.FindProperty("restartButton").objectReferenceValue = btnRestart;
+            so.FindProperty("mainMenuButton").objectReferenceValue = btnMenu;
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         static void BuildEndGameCanvas()

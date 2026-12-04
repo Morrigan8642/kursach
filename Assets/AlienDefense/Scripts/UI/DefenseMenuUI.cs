@@ -71,7 +71,6 @@ namespace AlienDefenseMR
             toggleMenuAction = new InputAction("XRToggleHoloMenu", InputActionType.Button);
             toggleMenuAction.AddBinding("<XRController>{LeftHand}/{PrimaryButton}");
             toggleMenuAction.AddBinding("<XRController>{LeftHand}/{SecondaryButton}");
-            toggleMenuAction.AddBinding("<XRController>{LeftHand}/{Menu}");
             toggleMenuAction.AddBinding("<XRController>{RightHand}/{SecondaryButton}");
             toggleMenuAction.AddBinding("<OculusTouchController>{LeftHand}/primaryButton");
             toggleMenuAction.AddBinding("<OculusTouchController>{LeftHand}/secondaryButton");
@@ -108,6 +107,9 @@ namespace AlienDefenseMR
 
         void OnDestroy()
         {
+            if (PauseManager.IsPaused)
+                return;
+
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.OnPhaseChanged -= HandlePhaseChanged;
@@ -119,6 +121,9 @@ namespace AlienDefenseMR
 
         void Update()
         {
+            if (PauseManager.IsPaused)
+                return;
+
             if (GameManager.Instance != null)
             {
                 var p = GameManager.Instance.CurrentPhase;
@@ -330,7 +335,10 @@ namespace AlienDefenseMR
                 {
                     if (Time.time < ignoreMenuClicksUntil) return;
                     SfxManager.PlayUiClick();
-                    if (GameManager.Instance != null)
+                    if (PauseManager.IsPaused)
+                return;
+
+            if (GameManager.Instance != null)
                         GameManager.Instance.StartNewGame();
                 });
         }
@@ -405,7 +413,6 @@ namespace AlienDefenseMR
             XRInputDevice left = InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
             if (left.isValid)
             {
-                if (left.TryGetFeatureValue(XRCommonUsages.menuButton, out bool menuBtn) && menuBtn) pressedNow = true;
                 if (left.TryGetFeatureValue(XRCommonUsages.primaryButton, out bool xBtn) && xBtn) pressedNow = true;
                 if (left.TryGetFeatureValue(XRCommonUsages.secondaryButton, out bool yBtn) && yBtn) pressedNow = true;
             }

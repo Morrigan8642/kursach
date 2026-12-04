@@ -77,6 +77,7 @@ namespace AlienDefenseMR
 
         void Update()
         {
+            if (PauseManager.IsPaused) return;
             if (handSubsystem == null || !handSubsystem.running)
                 TryGetHandSubsystem();
 
