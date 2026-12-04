@@ -3,8 +3,7 @@ using UnityEngine;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Human Base Engineer defender (cost: 55).
-    /// Periodically repairs the Core Flag and damaged Defense Walls with a glowing green repair beam.
+    /// Инженер поддержки: чинит Ядро и ближайшие повреждённые стены зелёным лучом ремонта.
     /// </summary>
     public class BaseEngineerDefender : MonoBehaviour
     {
@@ -40,18 +39,22 @@ namespace AlienDefenseMR
                 }
             }
 
-            // Priority 2: Repair nearest damaged DefenseWall
+            // Приоритет 2: починка ближайшей повреждённой стены (через статический список без FindObjectsByType)
             if (healTarget == null)
             {
                 DefenseWall bestWall = null;
-                float bestDist = repairRange;
-                foreach (var w in FindObjectsByType<DefenseWall>(FindObjectsSortMode.None))
+                float bestDistSqr = repairRange * repairRange;
+                Vector3 myPos = transform.position;
+                var walls = DefenseWall.ActiveWalls;
+
+                for (int i = 0; i < walls.Count; i++)
                 {
+                    var w = walls[i];
                     if (w == null || w.IsDestroyed || w.CurrentHealth >= w.MaxHealth) continue;
-                    float d = Vector3.Distance(transform.position, w.transform.position);
-                    if (d <= bestDist)
+                    float distSqr = (w.transform.position - myPos).sqrMagnitude;
+                    if (distSqr <= bestDistSqr)
                     {
-                        bestDist = d;
+                        bestDistSqr = distSqr;
                         bestWall = w;
                     }
                 }

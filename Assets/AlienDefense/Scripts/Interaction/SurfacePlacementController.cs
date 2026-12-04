@@ -13,9 +13,8 @@ using XRCommonUsages = UnityEngine.XR.CommonUsages;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Precision tabletop placement for Meta Quest 3 (OpenXR New Input System + Hand Tracking) & Editor:
-    /// - Uses native OpenXR InputActions (Right Trigger, Right A button, Pinch) so input ALWAYS fires on Quest 3!
-    /// - Intersects TOP surface of ARBoundingBoxes (Tables), elevated horizontal ARPlanes, colliders, or adjustable virtual tabletop.
+    /// Размещение и удаление построек на столе (контроллеры Quest 3, Hand Tracking и мышь в редакторе).
+    /// Поддерживает ARBoundingBox, ARPlane, коллайдеры и виртуальную плоскость стола с подстройкой высоты.
     /// </summary>
     public class SurfacePlacementController : MonoBehaviour
     {
@@ -52,6 +51,7 @@ namespace AlienDefenseMR
         float manualTableYawOffset;
         readonly List<ARRaycastHit> arHits = new();
         readonly Dictionary<GameObject, int> defenseCosts = new();
+        readonly Vector3[] borderCorners = new Vector3[4];
 
         // Native OpenXR InputSystem actions using exact XRI usage bindings
         InputAction placeTriggerAction;
@@ -844,9 +844,9 @@ namespace AlienDefenseMR
             tableBorderLine.enabled = zoneToDraw.HasValue;
             if (!zoneToDraw.HasValue) return;
 
-            Vector3[] corners = zoneToDraw.Value.GetCorners(0.006f);
+            zoneToDraw.Value.FillCorners(borderCorners, 0.006f);
             for (int i = 0; i < 4; i++)
-                tableBorderLine.SetPosition(i, corners[i]);
+                tableBorderLine.SetPosition(i, borderCorners[i]);
 
             float pulse = 0.72f + Mathf.Sin(Time.time * 3.2f) * 0.22f;
             Color c = new Color(0.15f * pulse, 0.95f * pulse, 1f * pulse, 0.9f);

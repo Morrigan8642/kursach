@@ -8,9 +8,8 @@ using XRCommonUsages = UnityEngine.XR.CommonUsages;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Controller Pause System for Command Desk MR:
-    /// Toggles Pause on Left Controller Menu button (≡), Left Thumbstick Click (L3), or Esc / P in Editor.
-    /// Freezes gameplay via Time.timeScale = 0 and displays a floating Pause menu in front of the player.
+    /// Система паузы: включается кнопкой Menu (≡) на левом контроллере или L3 (Esc / P в редакторе).
+    /// Останавливает время через Time.timeScale = 0 и показывает меню паузы перед игроком.
     /// </summary>
     public class PauseManager : MonoBehaviour
     {

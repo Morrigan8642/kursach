@@ -3,13 +3,13 @@ using UnityEngine;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Flying alien saucer that spawns from wall portals, flies to an orbit ring around the Core,
-    /// circles around the base firing glowing alien lasers down at the Core,
-    /// and can be swatted right out of the air with the player's hands or controllers!
+    /// Летающая тарелка (НЛО): вылетает из стенового портала, кружит вокруг Ядра,
+    /// стреляет лазером и сбивается рукой или броском (Grip).
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     public class FlyingSaucer : EnemyBase
     {
+        public static int ActiveCount { get; private set; }
         [Header("Flight & Orbit Settings")]
         [SerializeField] float hoverHeightOffset = 0.24f;
         [SerializeField] float bobAmplitude = 0.035f;
@@ -39,6 +39,18 @@ namespace AlienDefenseMR
         // Laser beam visuals
         LineRenderer laserBeam;
         float laserBeamTimer;
+
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+            ActiveCount++;
+        }
+
+        protected override void OnDisable()
+        {
+            base.OnDisable();
+            ActiveCount = Mathf.Max(0, ActiveCount - 1);
+        }
 
         void Awake()
         {
@@ -292,13 +304,15 @@ namespace AlienDefenseMR
                 if (isThrown)
                 {
                     ComicHitPopup.Spawn(transform.position, null, 0.32f);
-                    // Thrown saucer deals splash explosion damage to nearby enemies!
-                    var cols = Physics.OverlapSphere(transform.position, 0.24f);
-                    for (int i = 0; i < cols.Length; i++)
+                    // Брошенная тарелка наносит урон по площади ближайшим врагам без аллокаций Physics.OverlapSphere
+                    for (int i = EnemyBase.ActiveEnemies.Count - 1; i >= 0; i--)
                     {
-                        var other = cols[i].GetComponentInParent<EnemyBase>();
-                        if (other != null && other != this && !other.IsDead)
+                        var other = EnemyBase.ActiveEnemies[i];
+                        if (other != null && other != this && !other.IsDead &&
+                            Vector3.Distance(transform.position, other.transform.position) <= 0.24f)
+                        {
                             other.TakeDamage(55f);
+                        }
                     }
                 }
                 Die(rewardPlayer: true);

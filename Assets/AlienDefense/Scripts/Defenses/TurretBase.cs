@@ -3,8 +3,8 @@ using UnityEngine;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Base class for all table-mounted defenses.
-    /// Automatically finds and tracks GroundAliens (and optionally FlyingSaucers if configured).
+    /// Базовый класс для всех турелей и защитников на столе.
+    /// Ищет ближайшего врага в радиусе range и плавно поворачивает голову к цели.
     /// </summary>
     public abstract class TurretBase : MonoBehaviour
     {
@@ -47,19 +47,22 @@ namespace AlienDefenseMR
 
         protected EnemyBase FindNearestTarget()
         {
-            EnemyBase[] enemies = FindObjectsByType<EnemyBase>(FindObjectsSortMode.None);
+            var enemies = EnemyBase.ActiveEnemies;
             EnemyBase best = null;
-            float bestDist = range;
+            float bestDistSqr = range * range;
+            Vector3 myPos = transform.position;
 
-            foreach (var e in enemies)
+            for (int i = 0; i < enemies.Count; i++)
             {
+                var e = enemies[i];
                 if (e == null || e.IsDead) continue;
                 if (targetGroundOnly && !e.IsGroundEnemy) continue;
 
-                float d = Vector3.Distance(transform.position, e.transform.position);
-                if (d <= bestDist)
+                // Сравниваем квадраты расстояний (sqrMagnitude быстрее, т.к. не считает квадратный корень)
+                float distSqr = (e.transform.position - myPos).sqrMagnitude;
+                if (distSqr <= bestDistSqr)
                 {
-                    bestDist = d;
+                    bestDistSqr = distSqr;
                     best = e;
                 }
             }

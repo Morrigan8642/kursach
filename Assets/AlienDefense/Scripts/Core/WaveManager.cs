@@ -6,8 +6,8 @@ using UnityEngine;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Manages 10 escalating waves of Insectoid Runners, Alien Invaders, Heavy Brute Tanks,
-    /// Bosses (Waves 5 & 10), Classic Flying Saucers, and Armored Assault Saucers.
+    /// Менеджер волн: запускает 5-секундную тревогу разлома, формирует очередь врагов
+    /// (бегуны, стрелки, танки, НЛО и боссы на 5/10 волнах) и спавнит их через корутину.
     /// </summary>
     public class WaveManager : MonoBehaviour
     {

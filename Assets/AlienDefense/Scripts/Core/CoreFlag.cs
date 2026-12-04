@@ -4,8 +4,7 @@ using UnityEngine;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// The player's Core (Flag / Energy Beacon) placed on the table.
-    /// Aliens target this object; when HP reaches 0, the game ends.
+    /// Ядро (база игрока) на столе. Враги атакуют Ядро; при 0 HP игра заканчивается поражением.
     /// </summary>
     public class CoreFlag : MonoBehaviour
     {

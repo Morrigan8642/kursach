@@ -3,7 +3,7 @@ using UnityEngine;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Energy shell fired by CannonTurret toward a ground alien.
+    /// Снаряд пушки и солдата, летящий к выбранному наземному врагу.
     /// </summary>
     public class TurretProjectile : MonoBehaviour
     {

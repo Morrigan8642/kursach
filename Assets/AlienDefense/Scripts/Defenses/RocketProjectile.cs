@@ -3,7 +3,7 @@ using UnityEngine;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Exploding rocket fired by RocketTurret with AoE splash damage against clusters of ground aliens.
+    /// Ракета турели RocketTurret: летит к цели и наносит урон по площади при взрыве.
     /// </summary>
     public class RocketProjectile : MonoBehaviour
     {
@@ -58,43 +58,22 @@ namespace AlienDefenseMR
 
         void Explode()
         {
-            EnemyBase[] enemies = FindObjectsByType<EnemyBase>(FindObjectsSortMode.None);
-            foreach (var e in enemies)
+            var enemies = EnemyBase.ActiveEnemies;
+            float radiusSqr = splashRadius * splashRadius;
+            Vector3 myPos = transform.position;
+
+            for (int i = enemies.Count - 1; i >= 0; i--)
             {
+                var e = enemies[i];
                 if (e == null || e.IsDead || !e.IsGroundEnemy) continue;
-                if (Vector3.Distance(transform.position, e.transform.position) <= splashRadius)
+                if ((e.transform.position - myPos).sqrMagnitude <= radiusSqr)
                 {
                     e.TakeDamage(damage);
                 }
             }
 
-            // Explosion particle burst
-            var fx = new GameObject("RocketExplosion");
-            fx.transform.position = transform.position;
-            var ps = fx.AddComponent<ParticleSystem>();
-            var main = ps.main;
-            main.duration = 0.45f;
-            main.loop = false;
-            main.startLifetime = 0.35f;
-            main.startSpeed = 0.9f;
-            main.startSize = 0.035f;
-            main.startColor = new Color(1f, 0.42f, 0.08f);
-            main.stopAction = ParticleSystemStopAction.Destroy;
-
-            var emission = ps.emission;
-            emission.enabled = true;
-            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 20) });
-
-            var shape = ps.shape;
-            shape.shapeType = ParticleSystemShapeType.Sphere;
-            shape.radius = 0.03f;
-
-            var renderer = ps.GetComponent<ParticleSystemRenderer>();
-            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default");
-            if (shader != null)
-                renderer.material = new Material(shader);
-
-            ps.Play();
+            VfxHelper.SpawnSciFiExplosion(myPos, new Color(1f, 0.55f, 0.12f), new Color(1f, 0.2f, 0.05f), 0.9f, 20);
+            SfxManager.PlayExplosion(myPos);
             Destroy(gameObject);
         }
     }

@@ -3,7 +3,7 @@ using UnityEngine;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Heavy Rocket / Missile Launcher turret (cost: 95) that fires AoE splash rockets.
+    /// Ракетная турель: запускает самонаводящиеся ракеты с уроном по площади.
     /// </summary>
     public class RocketTurret : TurretBase
     {

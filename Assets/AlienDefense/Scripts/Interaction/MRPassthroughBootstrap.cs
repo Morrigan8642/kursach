@@ -16,9 +16,8 @@ using UnityEngine.Android;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Guarantees Meta Quest 3 Passthrough, transparent camera clear color (alpha = 0),
-    /// CompositionLayer Premultiply blend, Scene permission, ARPlaneManager (Horizontal + Vertical),
-    /// and ARRaycastManager are all active and properly initialized after OpenXR starts.
+    /// Настройка смешанной реальности (Passthrough) на Quest 3: прозрачный фон камеры,
+    /// запрос разрешения USE_SCENE и запуск AR-менеджеров (ARPlaneManager, ARBoundingBoxManager, ARAnchorManager).
     /// </summary>
     public class MRPassthroughBootstrap : MonoBehaviour
     {

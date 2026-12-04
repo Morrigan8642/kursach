@@ -3,7 +3,7 @@ using UnityEngine;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// High-tech laser tower that locks onto a ground alien with a continuous beam.
+    /// Лазерная башня: наводится на врага и наносит непрерывный урон лучом через LineRenderer.
     /// </summary>
     public class LaserTower : TurretBase
     {

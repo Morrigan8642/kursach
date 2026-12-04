@@ -3,7 +3,7 @@ using UnityEngine;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Cryo / EMP tower that emits periodic pulses slowing and lightly damaging all nearby ground aliens.
+    /// Крио-башня: периодически испускает импульс, замедляющий всех наземных врагов в радиусе.
     /// </summary>
     public class CryoTower : TurretBase
     {
@@ -47,15 +47,18 @@ namespace AlienDefenseMR
 
         void EmitPulse()
         {
-            EnemyBase[] enemies = FindObjectsByType<EnemyBase>(FindObjectsSortMode.None);
+            var enemies = EnemyBase.ActiveEnemies;
             bool hitAny = false;
+            float rangeSqr = range * range;
+            Vector3 myPos = transform.position;
 
-            foreach (var e in enemies)
+            for (int i = enemies.Count - 1; i >= 0; i--)
             {
+                var e = enemies[i];
                 if (e == null || e.IsDead) continue;
                 if (targetGroundOnly && !e.IsGroundEnemy) continue;
 
-                if (Vector3.Distance(transform.position, e.transform.position) <= range)
+                if ((e.transform.position - myPos).sqrMagnitude <= rangeSqr)
                 {
                     e.ApplySlow(slowFactor, slowDuration);
                     e.TakeDamage(pulseDamage);
@@ -64,9 +67,7 @@ namespace AlienDefenseMR
             }
 
             if (hitAny)
-            {
                 ringAnim = 1f;
-            }
         }
     }
 }

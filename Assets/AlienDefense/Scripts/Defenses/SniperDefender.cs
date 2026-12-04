@@ -3,8 +3,7 @@ using UnityEngine;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Human Scout Sniper defender (cost: 75).
-    /// Long-range, high-damage precision shots with a crisp cyan sniper tracer line.
+    /// Снайпер: бьёт на большую дистанцию с высоким разовым уроном и рисует трассер выстрела.
     /// </summary>
     public class SniperDefender : TurretBase
     {

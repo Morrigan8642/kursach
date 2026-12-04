@@ -3,10 +3,7 @@ using UnityEngine;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Procedural high-quality glowing VFX library for Mixed Reality (Quest 3 URP):
-    /// - Generates a silky radial glow orb texture (no ugly flat squares!)
-    /// - Provides reusable Additive URP particle material
-    /// - Spawns multi-layered sci-fi explosions (core flash + expanding shockwave ring + glowing embers + dynamic light)
+    /// Вспомогательный класс для процедурных эффектов взрывов и общего аддитивного материала частиц.
     /// </summary>
     public static class VfxHelper
     {

@@ -3,10 +3,8 @@ using UnityEngine;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Ground alien (Runner, Blaster Invader, Tank, or Boss) that advances across the table toward the Core.
-    /// - Plays real embedded Meshy skeletal walk/run & attack/shoot animations via AutoPlayGLBAnimation.
-    /// - Blaster Invaders stop at medium range and fire visible glowing plasma bolts!
-    /// - Melee aliens (Insectoid, Brute, Boss) slash/smash DefenseWalls and the Core.
+    /// Наземный пришелец (бегун, стрелок с бластером, танк или босс).
+    /// Идёт по столу к Ядру; если на пути стоит стена (DefenseWall), сначала ломает её.
     /// </summary>
     public class GroundAlien : EnemyBase
     {

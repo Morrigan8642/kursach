@@ -5,9 +5,8 @@ using UnityEngine.Playables;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Plays embedded Meshy GLB Mecanim AnimationClips reliably on Quest 3 (Android/IL2CPP)
-    /// using Unity's PlayableGraph API directly on the GLB model's Animator.
-    /// Supports automatic looping + live switching between Move, Attack/Shoot, and Idle clips.
+    /// Воспроизведение скелетных анимаций из GLB-моделей на Quest 3 через PlayableGraph.
+    /// Переключает ходьбу, атаку и спокойную стойку.
     /// </summary>
     public class AutoPlayGLBAnimation : MonoBehaviour
     {

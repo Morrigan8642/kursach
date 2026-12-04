@@ -3,8 +3,7 @@ using UnityEngine;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Human Space Marine tabletop defender (cost: 40).
-    /// Rapidly shoots plasma bolts at nearby ground aliens and rotates to face targets.
+    /// Солдат-десантник: быстро стреляет плазменными зарядами по ближайшим наземным врагам.
     /// </summary>
     public class SpaceMarineDefender : TurretBase
     {

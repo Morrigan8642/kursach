@@ -5,9 +5,7 @@ using UnityEngine.UI;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Clean floating Main Menu right in front of the player's face with «ИГРАТЬ» and «ВЫХОД».
-    /// Waits for Quest 3 head tracking to initialize and gently stays in front of the player
-    /// so it NEVER spawns 5 meters away or behind your back!
+    /// Стартовое меню («ИГРАТЬ» / «ВЫХОД») с памяткой управления, плавно держится перед глазами игрока.
     /// </summary>
     public class MainMenuUI : MonoBehaviour
     {
@@ -23,9 +21,11 @@ namespace AlienDefenseMR
         [SerializeField] float followSmooth = 5f;
 
         bool isVisible;
+        Camera mainCam;
 
         void Start()
         {
+            mainCam = Camera.main;
             if (playButton != null)
                 playButton.onClick.AddListener(() =>
                 {
@@ -65,13 +65,12 @@ namespace AlienDefenseMR
         {
             if (!isVisible) return;
 
-            var cam = Camera.main;
-            if (cam == null) return;
+            if (mainCam == null) mainCam = Camera.main;
+            if (mainCam == null) return;
 
-            // Keep menu comfortably in front of player if head tracking shifts or player turns/walks
-            float dist = Vector3.Distance(transform.position, cam.transform.position);
-            Vector3 toMenu = (transform.position - cam.transform.position).normalized;
-            float angle = Vector3.Angle(cam.transform.forward, toMenu);
+            float dist = Vector3.Distance(transform.position, mainCam.transform.position);
+            Vector3 toMenu = (transform.position - mainCam.transform.position).normalized;
+            float angle = Vector3.Angle(mainCam.transform.forward, toMenu);
 
             if (dist > 1.35f || dist < 0.45f || angle > 42f)
             {

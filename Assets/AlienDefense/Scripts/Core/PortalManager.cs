@@ -6,9 +6,8 @@ using UnityEngine.XR.ARSubsystems;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Spawns surface portals on the play table (for walking aliens)
-    /// and wall portals on detected vertical ARPlanes (for flying saucers).
-    /// Includes smart fallbacks if walls/planes aren't scanned yet (e.g. in Editor).
+    /// Менеджер порталов: размещает наземные разломы на дальнем краю стола
+    /// и воздушные порталы на стенах комнаты (ARPlane) или вокруг игрока на 360°.
     /// </summary>
     public class PortalManager : MonoBehaviour
     {

@@ -9,9 +9,8 @@ using UnityEngine.XR.ARSubsystems;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Scans real room surfaces (Meta Quest 3 Space Setup ARBoundingBoxes + Horizontal ARPlanes),
-    /// visually highlights detected surfaces, automatically suggests the best tabletop as the play desk,
-    /// lets the player cycle/confirm a scanned surface OR switch to manual tabletop placement.
+    /// Сканирование поверхностей комнаты (ARBoundingBox и горизонтальные ARPlane):
+    /// подсвечивает найденные столы, предлагает лучший вариант или позволяет переключиться в ручной режим.
     /// </summary>
     public class SurfaceScannerController : MonoBehaviour
     {

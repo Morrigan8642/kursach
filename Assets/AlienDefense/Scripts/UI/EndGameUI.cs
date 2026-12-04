@@ -5,8 +5,7 @@ using UnityEngine.UI;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Module 9 (Command Desk 2.3.9): End Game summary screen (Victory / Defeat)
-    /// showing waves cleared, enemies destroyed, and buttons «ЗАНОВО» and «В МЕНЮ».
+    /// Экран итогов игры (Победа / Поражение) со статистикой и кнопками «ЗАНОВО» / «В МЕНЮ».
     /// </summary>
     public class EndGameUI : MonoBehaviour
     {

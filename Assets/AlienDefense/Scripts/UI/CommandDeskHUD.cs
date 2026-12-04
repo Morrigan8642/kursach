@@ -5,9 +5,8 @@ using UnityEngine.UI;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Module 8 (Command Desk 2.3.8): Holographic Command Desk HUD floating right above the Core.
-    /// Displays Core HP bar (turns RED below 30%), Wave number, Resources, and
-    /// either the 25s build countdown or remaining enemy count.
+    /// Парящая панель состояния над Ядром: показывает HP Ядра, волну, ресурсы,
+    /// обратный отсчёт тревоги разлома и подсказку при появлении НЛО.
     /// </summary>
     public class CommandDeskHUD : MonoBehaviour
     {
@@ -23,10 +22,12 @@ namespace AlienDefenseMR
         [SerializeField] Color criticalColor = new Color(0.95f, 0.15f, 0.15f);
 
         Canvas hudCanvas;
+        Camera mainCam;
 
         void Awake()
         {
             hudCanvas = GetComponent<Canvas>();
+            mainCam = Camera.main;
         }
 
         void Update()
@@ -41,11 +42,11 @@ namespace AlienDefenseMR
                 hudCanvas.enabled = !hideOnEnd;
             if (hideOnEnd) return;
 
-            // Gently face the player's camera
-            var cam = Camera.main;
-            if (cam != null)
+            // Плавно поворачиваем панель лицом к игроку (камера закеширована)
+            if (mainCam == null) mainCam = Camera.main;
+            if (mainCam != null)
             {
-                Vector3 dir = transform.position - cam.transform.position;
+                Vector3 dir = transform.position - mainCam.transform.position;
                 dir.y = 0f;
                 if (dir.sqrMagnitude > 0.001f)
                     transform.rotation = Quaternion.LookRotation(dir.normalized, Vector3.up);
@@ -85,7 +86,7 @@ namespace AlienDefenseMR
                     }
                     else
                     {
-                        bool hasLiveSaucer = FindAnyObjectByType<FlyingSaucer>() != null;
+                        bool hasLiveSaucer = FlyingSaucer.ActiveCount > 0;
                         if (hasLiveSaucer && gm.CurrentWave <= 2)
                         {
                             phaseTimerOrEnemiesText.text = $"НЛО! СБИВАЙ РУКАМИ / GRIP  ({gm.RemainingEnemies})";

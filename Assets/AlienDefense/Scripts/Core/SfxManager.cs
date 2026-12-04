@@ -4,9 +4,8 @@ using UnityEngine;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Zero-dependency procedural sci-fi audio synthesizer for Command Desk MR.
-    /// Generates crisp sound effects at runtime (lasers, cannons, sniper, rockets, explosions,
-    /// portal alarm, countdown ticks, building placement, refund chime, UI clicks) with rate limiting.
+    /// Процедурный генератор звуков (выстрелы, взрывы, сирена портала, клики меню).
+    /// Использует пул AudioSource и защиту от спама звуков.
     /// </summary>
     public class SfxManager : MonoBehaviour
     {

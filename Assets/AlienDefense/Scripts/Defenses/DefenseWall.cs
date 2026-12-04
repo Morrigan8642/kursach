@@ -1,13 +1,15 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Placeable barricade wall (cost: 20 resources).
-    /// Ground enemies stop and attack the wall until it breaks before continuing to the Core.
+    /// Защитная стена-барьер. Останавливает наземных врагов и меняет цвет по мере разрушения.
     /// </summary>
     public class DefenseWall : MonoBehaviour
     {
+        // Статический список активных стен — для быстрого поиска инженером без FindObjectsByType
+        public static readonly List<DefenseWall> ActiveWalls = new();
         [SerializeField] float maxHealth = 80f;
         [SerializeField] Renderer wallRenderer;
         [SerializeField] Transform healthBarFill;
@@ -26,6 +28,17 @@ namespace AlienDefenseMR
         Color baseColor = new Color(0.2f, 0.65f, 0.95f);
         float flashTimer;
         float initialBarWidth = 0.09f;
+
+        void OnEnable()
+        {
+            if (!ActiveWalls.Contains(this))
+                ActiveWalls.Add(this);
+        }
+
+        void OnDisable()
+        {
+            ActiveWalls.Remove(this);
+        }
 
         void Awake()
         {

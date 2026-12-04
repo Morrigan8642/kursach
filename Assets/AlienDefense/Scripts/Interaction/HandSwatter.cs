@@ -8,13 +8,8 @@ using XRInputDevice = UnityEngine.XR.InputDevice;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Hand Combat Module (Command Desk 2.3.7):
-    /// Tracks Left & Right hands (XRHandSubsystem) and XR Controllers.
-    /// - Velocity-based damage above threshold
-    /// - Anti-repeat hit cooldown per enemy so 1 swing = 1 hit
-    /// - Visual flash + procedural hit sound + knockback + haptics
-    /// - Works on BOTH Flying Saucers and Ground Enemies!
-    /// - Warns player if hand tracking is lost.
+    /// Ближний бой руками и контроллерами: проверяет попадания через OverlapSphereNonAlloc,
+    /// сбивает НЛО с эффектом BOOM!, отбрасывает наземных врагов и даёт виброотдачу.
     /// </summary>
     public class HandSwatter : MonoBehaviour
     {

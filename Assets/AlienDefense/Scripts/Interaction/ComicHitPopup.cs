@@ -3,10 +3,7 @@ using UnityEngine;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Spawns a punchy comic-book "BOOM!" starburst popup in Mixed Reality right where
-    /// the player swats or throws a flying saucer!
-    /// - Billboards toward the player's eyes with a playful comic tilt
-    /// - Elastic pop-in -> brief comic shake -> upward float & smooth fade-out
+    /// Всплывающий комиксный спрайт BOOM! в точке сбития летающей тарелки.
     /// </summary>
     public class ComicHitPopup : MonoBehaviour
     {

@@ -11,11 +11,7 @@ using XRCommonUsages = UnityEngine.XR.CommonUsages;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Holographic Building Menu projected above the player's Left Hand / Controller!
-    /// - Hidden right after pressing «ИГРАТЬ» so the room is completely clean.
-    /// - Toggles on Controller button (X / Y / Menu on left, or B on right), Left pinch, or M/Tab in Editor.
-    /// - Smoothly hovers above the left hand/controller facing the player's eyes.
-    /// - Pressing «ГОТОВО» closes the hologram and launches the wave!
+    /// Голографическое меню построек над левой рукой (открывается кнопками X/Y/B или с запястья).
     /// </summary>
     public class DefenseMenuUI : MonoBehaviour
     {

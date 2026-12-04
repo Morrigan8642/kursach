@@ -1,14 +1,17 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Base class for all enemies (Runner, Tank, Boss, FlyingSaucer).
-    /// Handles HP, speed scaling, slow effects, hit flash, knockback, and death rewards.
+    /// Базовый класс для всех врагов (наземных и летающих).
+    /// Отвечает за здоровье, замедление, мигание при попадании и награду за уничтожение.
     /// </summary>
     public abstract class EnemyBase : MonoBehaviour
     {
+        // Статический список активных врагов — чтобы турели не вызывали тяжёлый FindObjectsByType в Update
+        public static readonly List<EnemyBase> ActiveEnemies = new();
         [Header("Stats")]
         [SerializeField] protected EnemyKind enemyKind = EnemyKind.GroundRunner;
         [SerializeField] protected float maxHealth = 35f;
@@ -36,6 +39,17 @@ namespace AlienDefenseMR
         float slowTimer;
         float hitFlashTimer;
         Color baseColor = Color.green;
+
+        protected virtual void OnEnable()
+        {
+            if (!ActiveEnemies.Contains(this))
+                ActiveEnemies.Add(this);
+        }
+
+        protected virtual void OnDisable()
+        {
+            ActiveEnemies.Remove(this);
+        }
 
         public virtual void Initialize(CoreFlag core, float healthMultiplier, float speedMultiplier = 1f)
         {

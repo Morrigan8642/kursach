@@ -9,11 +9,7 @@ using XRCommonUsages = UnityEngine.XR.CommonUsages;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Allows the player to physically GRAB & THROW flying saucers AND pick up & relocate
-    /// placed defenses anytime (both Preparation and WaveInProgress) using either hand!
-    /// - Touch Plus Controllers: Hold Grip (Left or Right) near a saucer or defense.
-    /// - Hand Tracking: Pinch or clench hand near a saucer or defense.
-    /// - Released defenses snap cleanly onto the rectangular desk play zone (or return if dropped off-table).
+    /// Захват кнопкой Grip: позволяет схватить и швырнуть НЛО или поднять и переставить постройку на столе.
     /// </summary>
     public class HandGrabController : MonoBehaviour
     {

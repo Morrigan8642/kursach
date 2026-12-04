@@ -3,11 +3,8 @@ using UnityEngine;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Animated Alien Portal (Surface Warp Pad or Vertical Wall Stargate):
-    /// - Smooth ease-out opening animation
-    /// - Continuous swirling energy vortex + breathing pulse
-    /// - Procedural rising/swirling energy particle sparks
-    /// - Bright spawn pulse whenever an enemy emerges!
+    /// Анимированный портал пришельцев: плавное открытие, вихрь частиц,
+    /// звук тревоги и светящаяся линия маршрута до Ядра.
     /// </summary>
     public class AlienPortal : MonoBehaviour
     {

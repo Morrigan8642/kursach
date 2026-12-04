@@ -6,8 +6,9 @@ using UnityEngine.XR.ARFoundation;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Central game state machine for Command Desk / Alien Defense MR:
-    /// MainMenu -> PlaceCore -> Preparation (25s timer) <-> WaveInProgress (10 waves, Boss on 5 & 10) -> Victory / GameOver.
+    /// Главный менеджер игры (Singleton + конечный автомат фаз):
+    /// MainMenu -> PlaceCore -> Preparation <-> WaveInProgress (10 волн) -> Victory / GameOver.
+    /// Хранит ресурсы, очки, список построек и управляет якорями ARAnchor.
     /// </summary>
     public class GameManager : MonoBehaviour
     {

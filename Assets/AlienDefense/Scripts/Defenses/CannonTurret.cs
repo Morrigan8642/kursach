@@ -3,7 +3,7 @@ using UnityEngine;
 namespace AlienDefenseMR
 {
     /// <summary>
-    /// Rapid-fire cannon turret that shoots glowing projectiles at ground aliens on the table.
+    /// Автоматическая пушка: стреляет снарядами по ближайшим наземным врагам.
     /// </summary>
     public class CannonTurret : TurretBase
     {
